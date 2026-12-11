@@ -388,44 +388,44 @@ export function createWorldLayout(): WorldLayout {
 
   const collectibles: Collectible[] = [
     // --- Room 0: Sunlit Study (3 Stars, 2 Wind Hoops, 1 Rubber Band) ---
-    { id: 'star_0_1', roomIndex: 0, kind: 'star', pos: { x: 7.5, y: 3.9, z: 0 }, radius: 1.05, collected: false },
-    { id: 'ring_0_1', roomIndex: 0, kind: 'ring', pos: { x: 10.8, y: 4.7, z: 0 }, radius: 1.65, collected: false, yaw: 0 },
-    { id: 'star_0_2', roomIndex: 0, kind: 'star', pos: { x: 15.2, y: 4.4, z: -1.1 }, radius: 1.05, collected: false },
-    { id: 'star_0_3', roomIndex: 0, kind: 'star', pos: { x: 18.2, y: 3.8, z: 1.1 }, radius: 1.05, collected: false },
-    { id: 'band_0_1', roomIndex: 0, kind: 'rubberband', pos: { x: 20.6, y: 5.0, z: -0.6 }, radius: 1.1, collected: false },
-    { id: 'ring_0_2', roomIndex: 0, kind: 'ring', pos: { x: 24.4, y: 4.0, z: 0 }, radius: 1.75, collected: false, yaw: 0 },
+    { id: 'star_0_1', roomIndex: 0, kind: 'star', pos: { x: 7.5, y: 3.9, z: 0 }, radius: 0.7, collected: false },
+    { id: 'ring_0_1', roomIndex: 0, kind: 'ring', pos: { x: 10.8, y: 4.7, z: 0 }, radius: 1.25, collected: false, yaw: 0 },
+    { id: 'star_0_2', roomIndex: 0, kind: 'star', pos: { x: 15.2, y: 4.4, z: -1.1 }, radius: 0.7, collected: false },
+    { id: 'star_0_3', roomIndex: 0, kind: 'star', pos: { x: 18.2, y: 3.8, z: 1.1 }, radius: 0.7, collected: false },
+    { id: 'band_0_1', roomIndex: 0, kind: 'rubberband', pos: { x: 20.6, y: 5.0, z: -0.6 }, radius: 0.7, collected: false },
+    { id: 'ring_0_2', roomIndex: 0, kind: 'ring', pos: { x: 24.4, y: 4.0, z: 0 }, radius: 1.25, collected: false, yaw: 0 },
 
     // --- Room 1: Cozy Living Room (3 Stars, 2 Wind Hoops, 1 Rubber Band) ---
-    { id: 'star_1_1', roomIndex: 1, kind: 'star', pos: { x: 30.5, y: 4.0, z: 0.8 }, radius: 1.05, collected: false },
-    { id: 'ring_1_1', roomIndex: 1, kind: 'ring', pos: { x: 34.0, y: 4.8, z: 1.5 }, radius: 1.65, collected: false, yaw: 0 },
-    { id: 'star_1_2', roomIndex: 1, kind: 'star', pos: { x: 38.8, y: 3.8, z: 0.2 }, radius: 1.05, collected: false },
-    { id: 'star_1_3', roomIndex: 1, kind: 'star', pos: { x: 45.4, y: 5.6, z: -1.8 }, radius: 1.05, collected: false },
-    { id: 'band_1_1', roomIndex: 1, kind: 'rubberband', pos: { x: 47.6, y: 4.7, z: 1.2 }, radius: 1.1, collected: false },
-    { id: 'ring_1_2', roomIndex: 1, kind: 'ring', pos: { x: 52.0, y: 4.2, z: 0 }, radius: 1.75, collected: false, yaw: 0 },
+    { id: 'star_1_1', roomIndex: 1, kind: 'star', pos: { x: 30.5, y: 4.0, z: 0.8 }, radius: 0.7, collected: false },
+    { id: 'ring_1_1', roomIndex: 1, kind: 'ring', pos: { x: 34.0, y: 4.8, z: 1.5 }, radius: 1.25, collected: false, yaw: 0 },
+    { id: 'star_1_2', roomIndex: 1, kind: 'star', pos: { x: 38.8, y: 3.8, z: 0.2 }, radius: 0.7, collected: false },
+    { id: 'star_1_3', roomIndex: 1, kind: 'star', pos: { x: 45.4, y: 5.6, z: -1.8 }, radius: 0.7, collected: false },
+    { id: 'band_1_1', roomIndex: 1, kind: 'rubberband', pos: { x: 47.6, y: 4.7, z: 1.2 }, radius: 0.7, collected: false },
+    { id: 'ring_1_2', roomIndex: 1, kind: 'ring', pos: { x: 52.0, y: 4.2, z: 0 }, radius: 1.25, collected: false, yaw: 0 },
 
     // --- Room 2: Sunbeam Kitchen (3 Stars, 2 Wind Hoops, 1 Rubber Band) ---
-    { id: 'star_2_1', roomIndex: 2, kind: 'star', pos: { x: 58.6, y: 4.2, z: 0 }, radius: 1.05, collected: false },
-    { id: 'ring_2_1', roomIndex: 2, kind: 'ring', pos: { x: 62.4, y: 5.4, z: -0.3 }, radius: 1.65, collected: false, yaw: 0 },
-    { id: 'star_2_2', roomIndex: 2, kind: 'star', pos: { x: 67.2, y: 6.5, z: 0.2 }, radius: 1.05, collected: false },
-    { id: 'star_2_3', roomIndex: 2, kind: 'star', pos: { x: 71.0, y: 4.2, z: -1.4 }, radius: 1.05, collected: false },
-    { id: 'band_2_1', roomIndex: 2, kind: 'rubberband', pos: { x: 74.5, y: 5.2, z: -0.8 }, radius: 1.1, collected: false },
-    { id: 'ring_2_2', roomIndex: 2, kind: 'ring', pos: { x: 78.2, y: 4.4, z: 0 }, radius: 1.75, collected: false, yaw: 0 },
+    { id: 'star_2_1', roomIndex: 2, kind: 'star', pos: { x: 58.6, y: 4.2, z: 0 }, radius: 0.7, collected: false },
+    { id: 'ring_2_1', roomIndex: 2, kind: 'ring', pos: { x: 62.4, y: 5.4, z: -0.3 }, radius: 1.25, collected: false, yaw: 0 },
+    { id: 'star_2_2', roomIndex: 2, kind: 'star', pos: { x: 67.2, y: 6.5, z: 0.2 }, radius: 0.7, collected: false },
+    { id: 'star_2_3', roomIndex: 2, kind: 'star', pos: { x: 71.0, y: 4.2, z: -1.4 }, radius: 0.7, collected: false },
+    { id: 'band_2_1', roomIndex: 2, kind: 'rubberband', pos: { x: 74.5, y: 5.2, z: -0.8 }, radius: 0.7, collected: false },
+    { id: 'ring_2_2', roomIndex: 2, kind: 'ring', pos: { x: 78.2, y: 4.4, z: 0 }, radius: 1.25, collected: false, yaw: 0 },
 
     // --- Room 3: Playroom Loft (3 Stars, 2 Wind Hoops, 1 Rubber Band) ---
-    { id: 'star_3_1', roomIndex: 3, kind: 'star', pos: { x: 85.2, y: 4.5, z: 1.8 }, radius: 1.05, collected: false },
-    { id: 'ring_3_1', roomIndex: 3, kind: 'ring', pos: { x: 89.5, y: 4.6, z: 1.4 }, radius: 1.65, collected: false, yaw: 0 },
-    { id: 'star_3_2', roomIndex: 3, kind: 'star', pos: { x: 92.2, y: 4.8, z: 0.2 }, radius: 1.05, collected: false },
-    { id: 'star_3_3', roomIndex: 3, kind: 'star', pos: { x: 97.4, y: 6.8, z: 0 }, radius: 1.05, collected: false },
-    { id: 'band_3_1', roomIndex: 3, kind: 'rubberband', pos: { x: 101.8, y: 6.4, z: -0.8 }, radius: 1.1, collected: false },
-    { id: 'ring_3_2', roomIndex: 3, kind: 'ring', pos: { x: 104.5, y: 6.2, z: 0 }, radius: 1.8, collected: false, yaw: 0 },
+    { id: 'star_3_1', roomIndex: 3, kind: 'star', pos: { x: 85.2, y: 4.5, z: 1.8 }, radius: 0.7, collected: false },
+    { id: 'ring_3_1', roomIndex: 3, kind: 'ring', pos: { x: 89.5, y: 4.6, z: 1.4 }, radius: 1.25, collected: false, yaw: 0 },
+    { id: 'star_3_2', roomIndex: 3, kind: 'star', pos: { x: 92.2, y: 4.8, z: 0.2 }, radius: 0.7, collected: false },
+    { id: 'star_3_3', roomIndex: 3, kind: 'star', pos: { x: 97.4, y: 6.8, z: 0 }, radius: 0.7, collected: false },
+    { id: 'band_3_1', roomIndex: 3, kind: 'rubberband', pos: { x: 101.8, y: 6.4, z: -0.8 }, radius: 0.7, collected: false },
+    { id: 'ring_3_2', roomIndex: 3, kind: 'ring', pos: { x: 104.5, y: 6.2, z: 0 }, radius: 1.25, collected: false, yaw: 0 },
 
     // --- Room 4: Conservatory & Attic Balcony (3 Stars, 2 Wind Hoops, 1 Rubber Band) ---
-    { id: 'star_4_1', roomIndex: 4, kind: 'star', pos: { x: 111.0, y: 6.2, z: 0 }, radius: 1.05, collected: false },
-    { id: 'ring_4_1', roomIndex: 4, kind: 'ring', pos: { x: 114.6, y: 7.4, z: 0.2 }, radius: 1.75, collected: false, yaw: 0 },
-    { id: 'star_4_2', roomIndex: 4, kind: 'star', pos: { x: 119.0, y: 7.2, z: -1.4 }, radius: 1.05, collected: false },
-    { id: 'star_4_3', roomIndex: 4, kind: 'star', pos: { x: 121.4, y: 7.0, z: 1.4 }, radius: 1.05, collected: false },
-    { id: 'band_4_1', roomIndex: 4, kind: 'rubberband', pos: { x: 124.5, y: 8.2, z: 0 }, radius: 1.15, collected: false },
-    { id: 'ring_4_2', roomIndex: 4, kind: 'ring', pos: { x: 128.5, y: 8.2, z: 0 }, radius: 1.9, collected: false, yaw: 0 },
+    { id: 'star_4_1', roomIndex: 4, kind: 'star', pos: { x: 111.0, y: 6.2, z: 0 }, radius: 0.7, collected: false },
+    { id: 'ring_4_1', roomIndex: 4, kind: 'ring', pos: { x: 114.6, y: 7.4, z: 0.2 }, radius: 1.25, collected: false, yaw: 0 },
+    { id: 'star_4_2', roomIndex: 4, kind: 'star', pos: { x: 119.0, y: 7.2, z: -1.4 }, radius: 0.7, collected: false },
+    { id: 'star_4_3', roomIndex: 4, kind: 'star', pos: { x: 121.4, y: 7.0, z: 1.4 }, radius: 0.7, collected: false },
+    { id: 'band_4_1', roomIndex: 4, kind: 'rubberband', pos: { x: 124.5, y: 8.2, z: 0 }, radius: 0.7, collected: false },
+    { id: 'ring_4_2', roomIndex: 4, kind: 'ring', pos: { x: 128.5, y: 8.2, z: 0 }, radius: 1.25, collected: false, yaw: 0 },
   ];
 
   const victoryArch = {

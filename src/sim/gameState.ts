@@ -93,6 +93,8 @@ export interface RunState {
   totalStars: number;
   ringsCollected: number;
   ringCombo: number;
+  /** Seconds left before the ring combo resets (refilled by each hoop). */
+  ringComboTimer: number;
   rubberBands: number;
   lives: number;
   elapsedRunSec: number;
@@ -115,6 +117,7 @@ export function createRunState(
     totalStars,
     ringsCollected: 0,
     ringCombo: 0,
+    ringComboTimer: 0,
     rubberBands: mode === 'cozy' ? 3 : 2,
     lives: mode === 'cozy' ? 99 : 3,
     elapsedRunSec: 0,
@@ -122,6 +125,17 @@ export function createRunState(
     lastCrashReason: '',
     bestScore,
   };
+}
+
+/** Seconds a ring combo stays alive after the last hoop. */
+export const RING_COMBO_WINDOW_SEC = 6;
+
+/** Per-frame run bookkeeping that doesn't depend on events (combo decay). */
+export function tickRun(run: RunState, dt: number): void {
+  if (run.ringComboTimer > 0) {
+    run.ringComboTimer = Math.max(0, run.ringComboTimer - dt);
+    if (run.ringComboTimer === 0) run.ringCombo = 0;
+  }
 }
 
 export function consumeRubberBandBoost(run: RunState): boolean {
@@ -158,6 +172,7 @@ export function applySimEvents(run: RunState, events: SimEvent[]): AppliedEvents
     } else if (ev.type === 'ring') {
       run.ringsCollected += 1;
       run.ringCombo = ev.combo;
+      run.ringComboTimer = RING_COMBO_WINDOW_SEC;
       run.score += ev.points;
     } else if (ev.type === 'rubberband') {
       run.rubberBands = Math.min(5, run.rubberBands + 1);
@@ -170,6 +185,7 @@ export function applySimEvents(run: RunState, events: SimEvent[]): AppliedEvents
       }
     } else if (ev.type === 'crash') {
       run.ringCombo = 0;
+      run.ringComboTimer = 0;
       run.lastCrashReason = ev.reason;
       if (run.mode === 'classic') {
         run.lives = Math.max(0, run.lives - 1);

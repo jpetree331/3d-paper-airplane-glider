@@ -82,7 +82,7 @@ describe('World collisions, Cozy invariants, hazards & collectibles (Sprint 1)',
     planeDrum.invulnTimer = 0;
     const drumRes = resolveWorldInteractions(planeDrum, layout, 'classic', 1.0, 3, 0);
     expect(planeDrum.alive).toBe(true);
-    expect(planeDrum.vel.y).toBeGreaterThan(6);
+    expect(planeDrum.vel.y).toBeGreaterThan(4);
     expect(drumRes.events.some((e) => e.type === 'bounce' && e.kind === 'drum')).toBe(true);
   });
 
@@ -96,7 +96,9 @@ describe('World collisions, Cozy invariants, hazards & collectibles (Sprint 1)',
     expect(star.collected).toBe(true);
     expect(starRes.events.some((e) => e.type === 'star')).toBe(true);
 
-    plane.pos = { ...ring.pos };
+    // Hoops must be flown through: start just behind the hoop and cross it.
+    plane.prevPos = { x: ring.pos.x - 0.1, y: ring.pos.y, z: ring.pos.z };
+    plane.pos = { x: ring.pos.x + 0.1, y: ring.pos.y, z: ring.pos.z };
     const ringRes = resolveWorldInteractions(plane, layout, 'classic', 1.0, ring.roomIndex, 0);
     expect(ring.collected).toBe(true);
     expect(plane.boostTimer).toBeGreaterThan(0.5);

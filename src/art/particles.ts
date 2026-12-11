@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneState, Vec3, WorldLayout } from '../sim/types.ts';
+import { PLANE_VISUAL_SCALE } from '../sim/flight.ts';
 
 interface ConfettiParticle {
   active: boolean;
@@ -166,7 +167,7 @@ export class FlightJuiceSystem {
     const heightAbove = Math.max(0, plane.pos.y - surfaceY);
     this.shadowRing.visible = plane.alive && plane.pos.x <= 136;
     this.shadowRing.position.set(plane.pos.x, surfaceY + 0.04, plane.pos.z);
-    const scale = Math.max(0.45, 1.15 - heightAbove * 0.08);
+    const scale = Math.max(0.45, 1.15 - heightAbove * 0.08) * PLANE_VISUAL_SCALE;
     this.shadowRing.scale.set(scale * 1.2, scale, 1);
 
     const mat = this.shadowRing.material as THREE.MeshBasicMaterial;

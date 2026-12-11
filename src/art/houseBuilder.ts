@@ -4,6 +4,7 @@ import type { ProceduralMaterialSet } from './textures.ts';
 import type { LightingRig } from '../render/lightingPresets.ts';
 import { createPottedLeafPlant } from './foliage.ts';
 import { getToasterPopFraction } from '../sim/collision.ts';
+import type { OccluderKind, OccluderRegistration } from '../render/occlusion.ts';
 
 interface AnimatedFan {
   blades: THREE.Group;
@@ -18,6 +19,8 @@ interface AnimatedToaster {
 
 export class SunlitHouseDiorama {
   public readonly group = new THREE.Group();
+  /** House surfaces the camera system fades, cuts away, or keeps the chase camera behind. */
+  public readonly occluders: OccluderRegistration[] = [];
   private readonly fans: AnimatedFan[] = [];
   private readonly toasters: AnimatedToaster[] = [];
   private readonly curtains: THREE.Mesh[] = [];
@@ -58,6 +61,11 @@ export class SunlitHouseDiorama {
     return mesh;
   }
 
+  private tag(mesh: THREE.Mesh, kind: OccluderKind): THREE.Mesh {
+    this.occluders.push({ mesh, kind });
+    return mesh;
+  }
+
   private getWallMaterial(roomIndex: number): THREE.Material {
     switch (roomIndex) {
       case 0:
@@ -90,13 +98,13 @@ export class SunlitHouseDiorama {
       const wallMat = this.getWallMaterial(i);
 
       // Thick diorama floor slab
-      this.addBox(w + 0.2, 0.5, depth + 0.6, cx, r.floorY - 0.25, 0, this.getFloorMaterial(i), false, true);
+      this.tag(this.addBox(w + 0.2, 0.5, depth + 0.6, cx, r.floorY - 0.25, 0, this.getFloorMaterial(i), false, true), 'floor');
 
       // Architectural ceiling (Conservatory uses glass skylight beams instead of solid plaster)
       if (i < 4) {
-        this.addBox(w + 0.2, 0.4, depth + 0.4, cx, r.ceilingY + 0.2, 0, this.mats.ceilingPlaster, false, true);
+        this.tag(this.addBox(w + 0.2, 0.4, depth + 0.4, cx, r.ceilingY + 0.2, 0, this.mats.ceilingPlaster, false, true), 'ceiling');
         // Crown molding along back wall
-        this.addBox(w, 0.28, 0.25, cx, r.ceilingY - 0.14, -r.halfDepthZ + 0.14, this.mats.trimWood, false, true);
+        this.tag(this.addBox(w, 0.28, 0.25, cx, r.ceilingY - 0.14, -r.halfDepthZ + 0.14, this.mats.trimWood, false, true), 'ceiling');
       }
 
       // Baseboard trim along back wall
@@ -105,10 +113,13 @@ export class SunlitHouseDiorama {
       // Back wall (-Z) with 2 tall sunlit window cutouts!
       this.buildBackWallWithWindows(r, wallMat);
 
+      // Front wall (+Z) so the chase camera stays indoors; cut away in dollhouse views.
+      this.buildFrontWallWithWindows(r, wallMat);
+
       // Leftmost exterior west wall (Room 0 only)
       if (i === 0) {
-        this.addBox(0.5, h + 0.5, depth + 0.6, r.minX - 0.25, cy, 0, wallMat, true, true);
-        this.addBox(0.3, 0.36, depth, r.minX + 0.1, r.floorY + 0.18, 0, this.mats.trimWood, false, true);
+        this.tag(this.addBox(0.5, h + 0.5, depth + 0.6, r.minX - 0.25, cy, 0, wallMat, true, true), 'divider');
+        this.tag(this.addBox(0.3, 0.36, depth, r.minX + 0.1, r.floorY + 0.18, 0, this.mats.trimWood, false, true), 'divider');
       }
 
       // Dividing wall with framed Open Arch Doorway to next room
@@ -139,18 +150,18 @@ export class SunlitHouseDiorama {
     // Full-height piers between windows
     for (const [x0, x1] of segments) {
       if (x1 - x0 > 0.2) {
-        this.addBox(x1 - x0, h, 0.44, (x0 + x1) * 0.5, r.floorY + h * 0.5, zBack, wallMat, true, true);
+        this.tag(this.addBox(x1 - x0, h, 0.44, (x0 + x1) * 0.5, r.floorY + h * 0.5, zBack, wallMat, true, true), 'back');
       }
     }
 
     // Sill wall below & header above each window + crisp window muntins + curtains + sunbeam!
     for (const wx of [w1, w2]) {
       const belowH = winBottom - r.floorY;
-      this.addBox(winW, belowH, 0.44, wx, r.floorY + belowH * 0.5, zBack, wallMat, true, true);
+      this.tag(this.addBox(winW, belowH, 0.44, wx, r.floorY + belowH * 0.5, zBack, wallMat, true, true), 'back');
 
       const aboveH = r.ceilingY - winTop;
       if (aboveH > 0.1) {
-        this.addBox(winW, aboveH, 0.44, wx, winTop + aboveH * 0.5, zBack, wallMat, true, true);
+        this.tag(this.addBox(winW, aboveH, 0.44, wx, winTop + aboveH * 0.5, zBack, wallMat, true, true), 'back');
       }
 
       // Crisp white window casing & muntin crossbars
@@ -193,6 +204,49 @@ export class SunlitHouseDiorama {
     }
   }
 
+  /**
+   * Front (+Z) wall with two window openings, mirroring the back wall. It casts no shadow so
+   * the sun calibrated in lightingPresets.ts still reaches the room exactly as before, and the
+   * camera system cuts it away in dollhouse views (Side, Cinematic, title, victory).
+   */
+  private buildFrontWallWithWindows(r: RoomSpec, wallMat: THREE.Material): void {
+    const w = r.maxX - r.minX;
+    const h = r.ceilingY - r.floorY;
+    const zFront = r.halfDepthZ + 0.22;
+    const winW = 4.2;
+    const winBottom = r.floorY + 2.3;
+    const winTop = Math.min(r.ceilingY - 1.2, r.floorY + 6.4);
+    const winH = winTop - winBottom;
+    const w1 = r.minX + w * 0.3;
+    const w2 = r.minX + w * 0.7;
+    const segments: [number, number][] = [
+      [r.minX, w1 - winW * 0.5],
+      [w1 + winW * 0.5, w2 - winW * 0.5],
+      [w2 + winW * 0.5, r.maxX],
+    ];
+    for (const [x0, x1] of segments) {
+      if (x1 - x0 > 0.2) {
+        this.tag(this.addBox(x1 - x0, h, 0.44, (x0 + x1) * 0.5, r.floorY + h * 0.5, zFront, wallMat, false, true), 'front');
+      }
+    }
+    for (const wx of [w1, w2]) {
+      const belowH = winBottom - r.floorY;
+      this.tag(this.addBox(winW, belowH, 0.44, wx, r.floorY + belowH * 0.5, zFront, wallMat, false, true), 'front');
+      const aboveH = r.ceilingY - winTop;
+      if (aboveH > 0.1) {
+        this.tag(this.addBox(winW, aboveH, 0.44, wx, winTop + aboveH * 0.5, zFront, wallMat, false, true), 'front');
+      }
+      this.tag(this.addBox(winW + 0.32, 0.22, 0.6, wx, winBottom, zFront - 0.08, this.mats.trimWood, false, true), 'front');
+      this.tag(this.addBox(winW + 0.32, 0.22, 0.58, wx, winTop, zFront - 0.06, this.mats.trimWood, false, true), 'front');
+      this.tag(this.addBox(0.22, winH, 0.56, wx - winW * 0.5, winBottom + winH * 0.5, zFront - 0.06, this.mats.trimWood, false, true), 'front');
+      this.tag(this.addBox(0.22, winH, 0.56, wx + winW * 0.5, winBottom + winH * 0.5, zFront - 0.06, this.mats.trimWood, false, true), 'front');
+      this.tag(this.addBox(0.11, winH, 0.18, wx, winBottom + winH * 0.5, zFront - 0.02, this.mats.trimWood, false, true), 'front');
+      this.tag(this.addBox(winW, 0.11, 0.18, wx, winBottom + winH * 0.52, zFront - 0.02, this.mats.trimWood, false, true), 'front');
+    }
+    // Baseboard along the front wall
+    this.tag(this.addBox(w, 0.36, 0.2, (r.minX + r.maxX) * 0.5, r.floorY + 0.18, r.halfDepthZ - 0.12, this.mats.trimWood, false, true), 'front');
+  }
+
   private buildDividingWallWithDoorway(r: RoomSpec, wallMat: THREE.Material): void {
     const door = r.exitDoorway!;
     const nextRoom = this.layout.rooms[r.index + 1];
@@ -205,7 +259,7 @@ export class SunlitHouseDiorama {
     // Back side pier (from -halfD to door.minZ)
     const backSpan = door.minZ - -halfD;
     if (backSpan > 0.2) {
-      this.addBox(
+      this.tag(this.addBox(
         thick,
         topY - botY,
         backSpan,
@@ -215,13 +269,13 @@ export class SunlitHouseDiorama {
         wallMat,
         true,
         true
-      );
+      ), 'divider');
     }
 
     // Front side pier (from door.maxZ to +halfD)
     const frontSpan = halfD - door.maxZ;
     if (frontSpan > 0.2) {
-      this.addBox(
+      this.tag(this.addBox(
         thick,
         topY - botY,
         frontSpan,
@@ -231,13 +285,13 @@ export class SunlitHouseDiorama {
         wallMat,
         true,
         true
-      );
+      ), 'divider');
     }
 
     // Header wall above doorway
     const headerH = topY - door.maxY;
     if (headerH > 0.15) {
-      this.addBox(
+      this.tag(this.addBox(
         thick,
         headerH,
         door.maxZ - door.minZ,
@@ -247,13 +301,13 @@ export class SunlitHouseDiorama {
         wallMat,
         true,
         true
-      );
+      ), 'divider');
     }
 
     // Lower threshold wall below elevated doorways (e.g. Playroom -> Conservatory!)
     const thresholdH = door.minY - botY;
     if (thresholdH > 0.15) {
-      this.addBox(
+      this.tag(this.addBox(
         thick,
         thresholdH,
         door.maxZ - door.minZ,
@@ -263,17 +317,17 @@ export class SunlitHouseDiorama {
         wallMat,
         true,
         true
-      );
+      ), 'divider');
     }
 
     // Crisp white doorway architrave trim framing the opening clearly!
     const doorH = door.maxY - door.minY;
     const doorW = door.maxZ - door.minZ;
     const doorCz = (door.minZ + door.maxZ) * 0.5;
-    this.addBox(thick + 0.18, doorH + 0.25, 0.28, x, door.minY + doorH * 0.5, door.minZ, this.mats.trimWood);
-    this.addBox(thick + 0.18, doorH + 0.25, 0.28, x, door.minY + doorH * 0.5, door.maxZ, this.mats.trimWood);
-    this.addBox(thick + 0.22, 0.32, doorW + 0.52, x, door.maxY + 0.1, doorCz, this.mats.trimWood);
-    this.addBox(thick + 0.2, 0.22, doorW + 0.4, x, door.minY, doorCz, this.mats.trimWood);
+    this.tag(this.addBox(thick + 0.18, doorH + 0.25, 0.28, x, door.minY + doorH * 0.5, door.minZ, this.mats.trimWood), 'divider');
+    this.tag(this.addBox(thick + 0.18, doorH + 0.25, 0.28, x, door.minY + doorH * 0.5, door.maxZ, this.mats.trimWood), 'divider');
+    this.tag(this.addBox(thick + 0.22, 0.32, doorW + 0.52, x, door.maxY + 0.1, doorCz, this.mats.trimWood), 'divider');
+    this.tag(this.addBox(thick + 0.2, 0.22, doorW + 0.4, x, door.minY, doorCz, this.mats.trimWood), 'divider');
   }
 
   private addLamp(x: number, y: number, z: number, shadeColor: number, glowColor: number): void {
@@ -641,9 +695,10 @@ export class SunlitHouseDiorama {
     roofGlass.position.set(cx, r.ceilingY, 0);
     roofGlass.userData.noAO = true;
     this.group.add(roofGlass);
+    this.tag(roofGlass, 'ceiling');
 
     for (let rx = r.minX + 2; rx <= r.maxX - 1; rx += 5.2) {
-      this.addBox(0.28, 0.34, r.halfDepthZ * 2 + 0.2, rx, r.ceilingY - 0.12, 0, this.mats.trimWood);
+      this.tag(this.addBox(0.28, 0.34, r.halfDepthZ * 2 + 0.2, rx, r.ceilingY - 0.12, 0, this.mats.trimWood), 'ceiling');
     }
 
     // Potting Benches (conservatory_table_l & conservatory_table_r)
@@ -698,6 +753,29 @@ export class SunlitHouseDiorama {
     // Stone balcony balustrade extending past x=134 into the open sky
     this.addBox(4.8, 0.45, 12.6, 136.0, 2.2, 0, this.mats.conservatoryTile, false, true);
     this.addBox(0.32, 1.4, 12.6, 138.2, 3.1, 0, this.mats.trimWood, true, true);
+
+    // Conservatory end wall: glass panes around the arch opening (matches the sim's east wall,
+    // where only the arch lets the plane out).
+    const arch = this.layout.victoryArch;
+    const endX = r.maxX + 0.1;
+    const paneTop = r.ceilingY;
+    const sideD = r.halfDepthZ - arch.maxZ;
+    for (const sz of [-1, 1]) {
+      const pane = this.addBox(0.12, paneTop - r.floorY, sideD, endX, (paneTop + r.floorY) * 0.5, sz * (arch.maxZ + sideD * 0.5), this.mats.glassSkylight, false, false);
+      pane.userData.noAO = true;
+      this.tag(pane, 'divider');
+      this.tag(this.addBox(0.3, paneTop - r.floorY, 0.3, endX, (paneTop + r.floorY) * 0.5, sz * r.halfDepthZ, this.mats.trimWood, true, true), 'divider');
+    }
+    const sillH = arch.minY - r.floorY;
+    if (sillH > 0.1) {
+      this.tag(this.addBox(0.4, sillH, arch.maxZ - arch.minZ, endX, r.floorY + sillH * 0.5, 0, this.mats.trimWood, true, true), 'divider');
+    }
+    const lintelH = paneTop - arch.maxY;
+    if (lintelH > 0.1) {
+      const lintel = this.addBox(0.12, lintelH, arch.maxZ - arch.minZ, endX, arch.maxY + lintelH * 0.5, 0, this.mats.glassSkylight, false, false);
+      lintel.userData.noAO = true;
+      this.tag(lintel, 'divider');
+    }
 
     // Golden Arch Pillars & Top Arc
     this.addBox(0.55, 7.2, 0.55, 133.4, 7.6, -3.2, archMat);

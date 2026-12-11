@@ -30,6 +30,8 @@ Every sprint follows `RECON → BUILD → VERIFY → DIVERGENCE → REPORT` as d
 6. **Single global lighting table**: All time-of-day presets live in `src/render/lightingPresets.ts`.
 7. **Corrupt localStorage never crashes**: High scores and user preferences (`lighting`, `mode`, `paperStyle`, `muted`) safely parse with schema fallbacks.
 8. **Zero secrets in repo**: Public MIT repo; no credentials, tokens, or local user paths committed.
+9. **Frame rate never changes game speed** (added Sprint 5): gameplay simulation runs in fixed `1/120 s` steps from an accumulator (frame time capped at `0.25 s`, at most 30 steps per frame). Visual-only effects may use the frame `dt`.
+10. **The plane is never hidden by the house** (added Sprint 5): in dollhouse shots (Side, Cinematic, title, victory) ceilings and front walls are cut away; any divider, ceiling or front wall on the camera-to-plane line fades (`src/render/occlusion.ts`); the Chase camera's spring arm never ends on the far side of a wall, ceiling or floor.
 
 ## 5. Locked Decisions (Do Not Relitigate)
 1. **Vanilla TypeScript + Three.js (no React)**: Keeps the real-time 60+ FPS render loop clean, small, and dependency-light.
@@ -39,18 +41,21 @@ Every sprint follows `RECON → BUILD → VERIFY → DIVERGENCE → REPORT` as d
 5. **3 Selectable Time-of-Day Presets**: `Sunny Morning` (default), `Golden Afternoon`, `Cozy Sunset` — switchable on title screen or live via `L` key / HUD button.
 6. **3 Camera Angles (`C` key)**: `Chase Glider` (default, silky spring-damped behind-the-wings camera), `Classic 3D Side` (nostalgic Macintosh *Glider* diorama side view!), and `Cinematic Wide`.
 7. **FM-Synthesized Web Audio**: 2-operator FM synth with fixed chime ladder for Origami Stars (no rising pitch per pickup), glass shimmer for Wind Hoops, rubber-band snap, velocity-mapped wind rush, and optional cozy melody.
-8. **No DOF, No SSR, No Film Grain**: Per `JamesIV4/art-pipeline` Three.js research — keeps miniature details crisp and kid-readable.
+8. **No DOF, No SSR, No Film Grain**: Keeps miniature details crisp and kid-readable. (Sprint 5 audit: the art-pipeline note originally cited for this does not exist in the pipeline repo; the decision stands on its own merits. See `docs/AUDIT-2026-12-10.md` C1.)
+9. **Real-room scale** (added Sprint 5): the plane is drawn at `PLANE_VISUAL_SCALE = 0.6` (span ~0.86 u) with collision radius `0.26`, giving ~10 wingspans of headroom and ~15 of depth, like a paper plane in a real room. The house geometry is not rescaled. Cruise 3.4 u/s (Cozy) / 4.0 u/s (Classic), full-bank turn radius ~2 u, glide ratio ~8:1 / ~6.5:1. Derivation: `docs/research/2026-12-10-scale-speed-and-camera.md`.
+10. **Rooms have front walls** (added Sprint 5): each room has a windowed front wall (no shadows cast) so Chase view stays indoors; dollhouse shots cut it away.
 
 ## 6. Core Data Shapes (`src/sim/types.ts`)
+Updated in Sprint 5 to match the code (the Sprint 0-4 brief had drifted; audit B24).
 - `GameMode = 'cozy' | 'classic'`
 - `LightingPresetId = 'morning' | 'afternoon' | 'sunset'`
 - `PaperStyleId = 'notebook' | 'crimson' | 'blueprint' | 'gold'`
 - `CameraMode = 'chase' | 'side' | 'wide'`
-- `PlaneState`: `{ pos, vel, yaw, pitch, roll, airspeed, boostTimer, invulnTimer, grounded, alive }`
-- `AirflowVolume`: `{ id, roomIndex, kind: 'updraft' | 'fan_push' | 'ceiling_down' | 'thermal', bounds, force, active, label }`
-- `HazardVolume`: `{ id, roomIndex, kind: 'ceiling_fan' | 'toaster' | 'candle', bounds, phase, period, active }`
-- `Collectible`: `{ id, roomIndex, kind: 'star' | 'ring' | 'rubberband', pos, radius, collected }`
-- `RoomSpec`: `{ index, name, subtitle, minX, maxX, floorY, ceilingY, depthZ, spawnPos, doorwayX, doorwayY, doorwayW, doorwayH }`
+- `PlaneState`: `{ pos, prevPos, vel, yaw, pitch, roll, airspeed, boostTimer, invulnTimer, bounceTimer, inUpdraft, activeAirflowLabel, activeRoomIndex, alive }` (`prevPos` feeds the swept wall and hoop tests)
+- `AirflowVolume`: `{ id, roomIndex, kind: 'updraft' | 'thermal' | 'fan_push' | 'ceiling_down', bounds, force, origin, label, active }`
+- `HazardVolume`: `{ id, roomIndex, kind: 'ceiling_fan' | 'toaster' | 'candle', bounds, origin, period, phase, radius? }`
+- `Collectible`: `{ id, roomIndex, kind: 'star' | 'ring' | 'rubberband', pos, radius, collected, yaw? }` (for rings, `radius` is the opening the plane must fly through)
+- `RoomSpec`: `{ index, id, name, subtitle, minX, maxX, floorY, ceilingY, halfDepthZ, spawnPos, exitDoorway: { x, minY, maxY, minZ, maxZ } | null, accentHex }`
 
 ## 7. Guardrails
 - Never commit `node_modules/`, `dist/`, `.env`, or personal absolute paths.

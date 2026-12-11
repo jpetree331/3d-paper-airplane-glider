@@ -13,7 +13,7 @@ describe('Paper Wings flight physics & world layout (Sprint 0)', () => {
       stepFlight(plane, { steer: 0, pitch: 0, boost: false }, layout, 'cozy', 1 / 60);
     }
 
-    expect(plane.pos.x).toBeGreaterThan(startX + 6);
+    expect(plane.pos.x).toBeGreaterThan(startX + 2.8);
     expect(plane.pos.y).toBeLessThan(startY);
     expect(Number.isFinite(plane.airspeed)).toBe(true);
   });
@@ -29,10 +29,10 @@ describe('Paper Wings flight physics & world layout (Sprint 0)', () => {
     expect(air.force.y).toBeGreaterThan(8);
 
     const startY = plane.pos.y;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 60; i++) {
       stepFlight(plane, { steer: 0, pitch: 0, boost: false }, layout, 'classic', 1 / 60);
     }
-    expect(plane.pos.y).toBeGreaterThan(startY + 0.3);
+    expect(plane.pos.y).toBeGreaterThan(startY + 0.5);
   });
 
   it('exchanges dive pitch for airspeed and clamps against stall/NaN', () => {
@@ -44,7 +44,7 @@ describe('Paper Wings flight physics & world layout (Sprint 0)', () => {
     for (let i = 0; i < 48; i++) {
       stepFlight(plane, { steer: 0, pitch: -1, boost: false }, layout, 'classic', 1 / 60);
     }
-    expect(plane.airspeed).toBeGreaterThan(initialSpeed + 1.2);
+    expect(plane.airspeed).toBeGreaterThan(initialSpeed + 0.6);
 
     // Extreme dt spike and NaN input must never produce NaN coordinates
     stepFlight(

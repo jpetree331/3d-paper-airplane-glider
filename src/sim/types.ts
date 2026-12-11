@@ -30,6 +30,8 @@ export interface FlightInput {
 
 export interface PlaneState {
   pos: Vec3;
+  /** Position before the most recent stepFlight integration (for swept collision tests). */
+  prevPos: Vec3;
   vel: Vec3;
   /** Heading in radians. 0 = facing +X (down the house). */
   yaw: number;

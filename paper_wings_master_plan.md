@@ -82,6 +82,47 @@ This document breaks **Paper Wings: 3D Paper Airplane Glider** into 5 focused sp
 
 ---
 
+## Sprints 5-7: audit fix plan (2026-12-10)
+Source: `docs/AUDIT-2026-12-10.md`. Each sprint is verified by an independent verifier on a
+different model, then reported, committed and pushed.
+
+### Sprint 5 - Scale, flight feel and camera
+**Goal**: Fix Jess's three playtest notes: the plane hidden by ceilings and walls (A1), rooms
+that feel too small (A2), and flight that is too fast (A3). Also fix the sim bugs they touch
+(B1-B3, B6-B10).
+- **RECON**: The audit, `docs/research/2026-12-10-scale-speed-and-camera.md` (written before code).
+- **BUILD**: plane at 0.6 scale with radius 0.26; retuned `FLIGHT_CONFIG`; `prevPos` with swept
+  dividing-wall and hoop tests; an east wall that only opens at the arch; bounces that respect
+  the push direction; mirrored glances off walls; ring combo decay; a fixed-timestep sim;
+  `src/render/occlusion.ts` and `src/render/cameraRig.ts` (cutaway, fading, spring arm with
+  boom swing); front walls and the conservatory end wall in `houseBuilder.ts`.
+- **VERIFY**: `pnpm test`, `pnpm build`; browser check of all camera modes with the plane next
+  to and behind a divider; in-game speed and U-turn measured through the dev-only
+  `window.__paperWings` handle.
+- **REPORT & COMMIT**: `docs/reports/sprint-5.md`, `Sprint 5: real-room scale, floaty flight, and an unblockable camera`.
+
+### Sprint 6 - Make it a real game
+**Goal**: Structure and polish so it plays like a finished game, plus the remaining gameplay,
+input and HUD bugs (B4, B5, B11-B22).
+- **BUILD**: room checkpoints and room select for unlocked rooms; a pause menu (resume,
+  restart room, restart run, quit to title); a results screen (time, stars, per-room star
+  rating) with bests saved per mode; a first-flight hint card; the gamepad working in every
+  screen; storage access that can't crash boot; bounce and room-enter debounce; colliders
+  that match the visuals; decor in updraft paths given colliders or moved; R costing a life in
+  Classic; audio paused in hidden tabs.
+- **VERIFY**: tests for every new state transition and fix; a browser playthrough in both modes.
+- **REPORT & COMMIT**: `docs/reports/sprint-6.md`, `Sprint 6: ...`.
+
+### Sprint 7 - Art and readability pass (art-pipeline process)
+**Goal**: Judge the plane, pickups and hazards from the real game camera and fix what doesn't
+read (C2-C4) while keeping the established look (fidelity, not conformity). Fix C7-C9, the
+performance items C5-C6, and the citations (C1).
+- **VERIFY**: before/after captures at gameplay distance in all three lighting presets; a draw-call
+  and FPS measurement before and after; a labelled options sheet for any taste call.
+- **REPORT & COMMIT**: `docs/reports/sprint-7.md`, `Sprint 7: ...`.
+
+---
+
 ## Independent Verifier Prompt Template
 ```
 You are the independent VERIFIER for Sprint N of Paper Wings (3d-paper-airplane-glider).

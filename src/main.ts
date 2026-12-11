@@ -10,6 +10,7 @@ import {
   createRunState,
   loadPreferences,
   savePreferences,
+  tickRun,
 } from './sim/gameState.ts';
 import { InputController } from './input.ts';
 import { createProceduralMaterials } from './art/textures.ts';
@@ -22,6 +23,8 @@ import { FlightJuiceSystem } from './art/particles.ts';
 import { FmAudioEngine } from './audio/fmAudio.ts';
 import { LIGHTING_PRESET_ORDER, LightingRig } from './render/lightingPresets.ts';
 import { ArtPipelineRenderStack } from './render/renderStack.ts';
+import { HouseOcclusion } from './render/occlusion.ts';
+import { CameraRig } from './render/cameraRig.ts';
 import { GameHud } from './ui/hud.ts';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -34,7 +37,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.12, 320);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.12, 320);
 
 const prefs = loadPreferences(typeof window !== 'undefined' ? window.localStorage : null);
 const layout = createWorldLayout();
@@ -49,6 +52,8 @@ const lightingRig = new LightingRig(renderer, scene);
 const materials = createProceduralMaterials();
 const house = new SunlitHouseDiorama(layout, materials, lightingRig);
 scene.add(house.group);
+const occlusion = new HouseOcclusion(house.occluders);
+const cameraRig = new CameraRig(camera, occlusion);
 
 const airflowFx = new AirflowFxSystem(layout, materials.brassVent);
 scene.add(airflowFx.group);
@@ -227,22 +232,89 @@ const input = new InputController(
 
 hud.renderScreen(run, prefs, renderStack.getToggles());
 
-// Scratch vectors for zero-allocation render loop
-const camDesired = new THREE.Vector3();
-const camTarget = new THREE.Vector3();
-const camCurrentLook = new THREE.Vector3(10, 4, 0);
-camera.position.set(4, 5.2, 13.5);
 
 let elapsedSec = 0;
+/** Sim clock used for hazards, so toaster timing matches the fixed-step collision tests. */
+let simClockSec = 0;
+const SIM_STEP = 1 / 120;
+const MAX_SIM_STEPS = 30;
+const MAX_FRAME_SEC = 0.25;
+let simAccumulator = 0;
 let lastNow = performance.now();
+
+/**
+ * One fixed simulation step. The sim runs at SIM_STEP regardless of frame rate so a slow
+ * frame (heavy GPU, background tab) no longer turns into slow motion.
+ */
+function simulateStep(sample: ReturnType<InputController['sample']>, stepDt: number): void {
+  run.elapsedRunSec += stepDt;
+  simClockSec += stepDt;
+  tickRun(run, stepDt);
+  stepFlight(planeState, sample, layout, run.mode, stepDt);
+
+  const col = resolveWorldInteractions(
+    planeState,
+    layout,
+    run.mode,
+    simClockSec,
+    run.currentRoomIndex,
+    run.ringCombo
+  );
+
+  // Fire FM SFX & celebratory particle bursts for every simulation event
+  for (const ev of col.events) {
+    if (ev.type === 'star') {
+      audio.playStarPickup();
+      juice.emitBurst(ev.pos, [0xffd54f, 0xfff1a8, 0xffab40], 20, 5.6);
+    } else if (ev.type === 'ring') {
+      audio.playRingBoost();
+      juice.emitBurst(ev.pos, [0x7be0ff, 0xffffff, 0xffe082], 24, 6.4);
+    } else if (ev.type === 'rubberband') {
+      audio.playRubberBandPickup();
+      juice.emitBurst(ev.pos, [0xf4a63b, 0xffd166, 0xffffff], 16, 4.6);
+    } else if (ev.type === 'bounce') {
+      audio.playBounce(ev.kind);
+      juice.emitBurst(
+        ev.pos,
+        ev.kind === 'drum' ? [0xe05d4f, 0xf2ba49, 0xffffff] : [0xffffff, 0xdff2ff],
+        ev.kind === 'drum' ? 26 : 10,
+        ev.kind === 'drum' ? 6.8 : 3.4
+      );
+    } else if (ev.type === 'crash') {
+      audio.playCrash();
+      juice.emitBurst(ev.pos, [0xfbf7ee, 0xd8d2c5, 0xeb7a34], 22, 4.8);
+    } else if (ev.type === 'room_enter') {
+      audio.playRoomEnter();
+    } else if (ev.type === 'victory') {
+      audio.playVictory();
+      juice.emitBurst(ev.pos, [0xffd54f, 0x7be0ff, 0xec5d52, 0x6bd48d, 0xffffff], 55, 8.2);
+    }
+  }
+
+  const outcome = applySimEvents(run, col.events);
+  if (outcome.enteredRoom) {
+    hud.showRoomBanner(outcome.enteredRoom.name, outcome.enteredRoom.subtitle);
+  }
+  if (outcome.needsRespawn) {
+    respawnInCurrentRoom();
+  }
+  if (outcome.won || outcome.gameOver) {
+    persistPrefs();
+    hud.renderScreen(run, prefs, renderStack.getToggles());
+  }
+}
 
 function animate(now: number): void {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+  const frameDt = Math.min(MAX_FRAME_SEC, Math.max(0.001, (now - lastNow) / 1000));
+  // Visual-only effects keep the old 50 ms clamp so a hitch doesn't make them jump.
+  const dt = Math.min(0.05, frameDt);
   lastNow = now;
   elapsedSec += dt;
 
-  house.update(elapsedSec, dt);
+  // Hazard animation (toaster pops) runs on the sim clock so visuals match collisions.
+  if (run.phase === 'title' || run.phase === 'victory') simClockSec += dt;
+  house.update(simClockSec, dt);
   airflowFx.update(dt);
   guideRibbon.update(dt);
   collectibles.syncAndAnimate(layout, dt);
@@ -262,63 +334,17 @@ function animate(now: number): void {
     planeActor.syncFromState(planeState, dt);
     juice.update(planeState, layout, dt);
     audio.updateWind(0, false, false);
-
-    camDesired.set(planeState.pos.x - 4.5, 5.4, 13.8);
-    camTarget.set(planeState.pos.x + 2.0, 3.6, -1.0);
+    cameraRig.update('title', planeState, layout.rooms[0], dt);
   } else if (run.phase === 'playing') {
-    run.elapsedRunSec += dt;
     const sample = input.sample();
-    stepFlight(planeState, sample, layout, run.mode, dt);
-
-    const col = resolveWorldInteractions(
-      planeState,
-      layout,
-      run.mode,
-      elapsedSec,
-      run.currentRoomIndex,
-      run.ringCombo
-    );
-
-    // Fire FM SFX & celebratory particle bursts for every simulation event
-    for (const ev of col.events) {
-      if (ev.type === 'star') {
-        audio.playStarPickup();
-        juice.emitBurst(ev.pos, [0xffd54f, 0xfff1a8, 0xffab40], 20, 5.6);
-      } else if (ev.type === 'ring') {
-        audio.playRingBoost();
-        juice.emitBurst(ev.pos, [0x7be0ff, 0xffffff, 0xffe082], 24, 6.4);
-      } else if (ev.type === 'rubberband') {
-        audio.playRubberBandPickup();
-        juice.emitBurst(ev.pos, [0xf4a63b, 0xffd166, 0xffffff], 16, 4.6);
-      } else if (ev.type === 'bounce') {
-        audio.playBounce(ev.kind);
-        juice.emitBurst(
-          ev.pos,
-          ev.kind === 'drum' ? [0xe05d4f, 0xf2ba49, 0xffffff] : [0xffffff, 0xdff2ff],
-          ev.kind === 'drum' ? 26 : 10,
-          ev.kind === 'drum' ? 6.8 : 3.4
-        );
-      } else if (ev.type === 'crash') {
-        audio.playCrash();
-        juice.emitBurst(ev.pos, [0xfbf7ee, 0xd8d2c5, 0xeb7a34], 22, 4.8);
-      } else if (ev.type === 'room_enter') {
-        audio.playRoomEnter();
-      } else if (ev.type === 'victory') {
-        audio.playVictory();
-        juice.emitBurst(ev.pos, [0xffd54f, 0x7be0ff, 0xec5d52, 0x6bd48d, 0xffffff], 55, 8.2);
-      }
-    }
-
-    const outcome = applySimEvents(run, col.events);
-    if (outcome.enteredRoom) {
-      hud.showRoomBanner(outcome.enteredRoom.name, outcome.enteredRoom.subtitle);
-    }
-    if (outcome.needsRespawn) {
-      respawnInCurrentRoom();
-    }
-    if (outcome.won || outcome.gameOver) {
-      persistPrefs();
-      hud.renderScreen(run, prefs, renderStack.getToggles());
+    simAccumulator = Math.min(simAccumulator + frameDt, MAX_FRAME_SEC);
+    let steps = 0;
+    while (simAccumulator >= SIM_STEP && steps < MAX_SIM_STEPS && run.phase === 'playing') {
+      simulateStep(sample, SIM_STEP);
+      // Edge-triggered input (boost) is consumed by the first step only.
+      sample.boost = false;
+      simAccumulator -= SIM_STEP;
+      steps++;
     }
 
     planeActor.syncFromState(planeState, dt);
@@ -327,30 +353,11 @@ function animate(now: number): void {
 
     const activeRoom = layout.rooms[run.currentRoomIndex] ?? layout.rooms[0];
 
-    if (prefs.cameraMode === 'chase') {
-      const backDist = 6.2;
-      camDesired.set(
-        planeState.pos.x - Math.cos(planeState.yaw) * backDist,
-        Math.min(activeRoom.ceilingY - 1.45, planeState.pos.y + 1.65 - planeState.pitch * 1.4),
-        planeState.pos.z + Math.sin(planeState.yaw) * backDist + 0.5
-      );
-      camDesired.z = Math.max(-5.2, Math.min(11.5, camDesired.z));
-      camTarget.set(
-        planeState.pos.x + Math.cos(planeState.yaw) * 4.5,
-        planeState.pos.y + 0.2,
-        planeState.pos.z - Math.sin(planeState.yaw) * 3.5
-      );
-    } else if (prefs.cameraMode === 'side') {
-      camDesired.set(planeState.pos.x + 2.2, Math.max(3.8, planeState.pos.y + 0.7), 15.8);
-      camTarget.set(planeState.pos.x + 2.8, Math.max(3.2, planeState.pos.y + 0.2), -0.8);
-    } else {
-      camDesired.set(planeState.pos.x - 5.2, planeState.pos.y + 3.4, 13.6);
-      camTarget.set(planeState.pos.x + 4.5, planeState.pos.y - 0.1, -0.5);
-    }
+    cameraRig.update(prefs.cameraMode, planeState, activeRoom, dt);
 
     hud.updateTelemetry(run, planeState, activeRoom.name, dt);
   } else if (run.phase === 'victory') {
-    planeState.pos.x += dt * 7.0;
+    planeState.pos.x += dt * 3.5;
     planeState.pos.y = 8.4 + Math.sin(elapsedSec * 1.8) * 0.6;
     planeState.yaw = 0;
     planeState.pitch = 0.08;
@@ -358,17 +365,10 @@ function animate(now: number): void {
     planeActor.syncFromState(planeState, dt);
     juice.update(planeState, layout, dt);
     audio.updateWind(9.0, true, true);
-
-    camDesired.set(Math.min(planeState.pos.x - 5.5, 148), 9.2, 11.5);
-    camTarget.set(planeState.pos.x + 2, 8.2, 0);
+    cameraRig.update('victory', planeState, layout.rooms[layout.rooms.length - 1], dt);
   } else {
     audio.updateWind(0, false, false);
   }
-
-  const camLerp = Math.min(1, dt * 6.5);
-  camera.position.lerp(camDesired, camLerp);
-  camCurrentLook.lerp(camTarget, Math.min(1, dt * 8.0));
-  camera.lookAt(camCurrentLook);
 
   lightingRig.trackFocus(planeState.pos.x + 2.5, planeState.pos.y, 0, camera.position);
   renderStack.render();
@@ -381,3 +381,18 @@ window.addEventListener('resize', () => {
 });
 
 requestAnimationFrame(animate);
+
+// Dev-only inspection handle for browser QA (stripped from production builds).
+if (import.meta.env.DEV) {
+  (window as unknown as Record<string, unknown>).__paperWings = {
+    get plane() {
+      return planeState;
+    },
+    get run() {
+      return run;
+    },
+    layout,
+    prefs,
+    camera,
+  };
+}

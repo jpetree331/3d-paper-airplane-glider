@@ -27,40 +27,59 @@ export interface FlightConfig {
   airflowMultiplier: number;
 }
 
+/**
+ * Flight tuning. Units are world units (the house is ~26 u per room, ceilings ~8.6 u).
+ * The plane is drawn at PLANE_VISUAL_SCALE (span ~0.86 u), so rooms are ~10 spans tall and
+ * ~15 spans deep, close to a real paper plane in a real room.
+ * Derivation: docs/research/2026-12-10-scale-speed-and-camera.md
+ *  - cruise 3.4 / 4.0 u/s  -> ~7-8 s to cross a room at cruise
+ *  - full-bank turn radius = cruise / (maxRoll * turnRatePerRad) -> ~1.9 / ~2.0 u
+ *  - glide ratio = cruise / baseSinkRate -> ~8:1 / ~6.5:1 (vents matter)
+ */
 export const FLIGHT_CONFIG: Record<GameMode, FlightConfig> = {
   cozy: {
-    cruiseSpeed: 8.2,
-    minSpeed: 5.4,
-    maxSpeed: 13.5,
-    boostSpeed: 15.2,
-    baseSinkRate: 0.62,
-    pitchRate: 1.55,
-    maxPitchUp: 0.48,
-    maxPitchDown: -0.45,
-    maxRoll: 0.68,
-    rollRate: 4.8,
-    turnRatePerRad: 1.55,
-    autoLevelRate: 2.2,
+    cruiseSpeed: 3.4,
+    minSpeed: 2.0,
+    maxSpeed: 6.0,
+    boostSpeed: 7.0,
+    baseSinkRate: 0.42,
+    pitchRate: 1.4,
+    maxPitchUp: 0.5,
+    maxPitchDown: -0.5,
+    maxRoll: 0.7,
+    rollRate: 4.0,
+    turnRatePerRad: 2.6,
+    autoLevelRate: 2.0,
     gentleHeadingAssist: 0.18,
-    airflowMultiplier: 1.15,
+    airflowMultiplier: 0.62,
   },
   classic: {
-    cruiseSpeed: 9.4,
-    minSpeed: 5.2,
-    maxSpeed: 16.0,
-    boostSpeed: 18.0,
-    baseSinkRate: 0.96,
-    pitchRate: 1.9,
+    cruiseSpeed: 4.0,
+    minSpeed: 2.2,
+    maxSpeed: 7.0,
+    boostSpeed: 8.0,
+    baseSinkRate: 0.62,
+    pitchRate: 1.7,
     maxPitchUp: 0.56,
-    maxPitchDown: -0.56,
+    maxPitchDown: -0.6,
     maxRoll: 0.85,
-    rollRate: 5.6,
-    turnRatePerRad: 1.75,
+    rollRate: 4.8,
+    turnRatePerRad: 2.3,
     autoLevelRate: 0.75,
     gentleHeadingAssist: 0.0,
-    airflowMultiplier: 1.0,
+    airflowMultiplier: 0.55,
   },
 };
+
+/** Visual scale applied to the paper plane model (art) — physics radius matches it. */
+export const PLANE_VISUAL_SCALE = 0.6;
+/** Collision radius of the plane, in world units (0.42 at the old 1.0 visual scale). */
+export const PLANE_RADIUS = 0.26;
+/** Pseudo-gravity used for the pitch <-> airspeed energy exchange (u/s^2). */
+const PITCH_ENERGY_ACCEL = 4.0;
+/** Vertical speed limits (u/s). */
+const MAX_SINK_SPEED = 4.5;
+const MAX_CLIMB_SPEED = 4.2;
 
 export function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -91,7 +110,8 @@ export function createPlaneState(spawnPos: Vec3, mode: GameMode, roomIndex = 0):
   const cfg = FLIGHT_CONFIG[mode];
   return {
     pos: { x: spawnPos.x, y: spawnPos.y, z: spawnPos.z },
-    vel: { x: cfg.cruiseSpeed, y: 0.35, z: 0 },
+    prevPos: { x: spawnPos.x, y: spawnPos.y, z: spawnPos.z },
+    vel: { x: cfg.cruiseSpeed, y: 0.2, z: 0 },
     yaw: 0,
     pitch: 0.04,
     roll: 0,
@@ -203,7 +223,7 @@ export function stepFlight(
 
   // 3. Energy-conserving airspeed exchange: diving accelerates, climbing decelerates
   const sinPitch = Math.sin(plane.pitch);
-  const pitchAccel = -sinPitch * 8.2;
+  const pitchAccel = -sinPitch * PITCH_ENERGY_ACCEL;
   const cruisePull = (cfg.cruiseSpeed - plane.airspeed) * 0.65;
   const boostPull = plane.boostTimer > 0 ? (cfg.boostSpeed - plane.airspeed) * 4.5 : 0;
 
@@ -214,7 +234,7 @@ export function stepFlight(
   );
 
   // Gentle stall guard: if climbing too steeply at low airspeed, nose dips softly
-  if (plane.airspeed < cfg.minSpeed + 0.6 && plane.pitch > 0.22) {
+  if (plane.airspeed < cfg.minSpeed + 0.4 && plane.pitch > 0.22) {
     plane.pitch -= 0.9 * dt;
   }
 
@@ -232,7 +252,7 @@ export function stepFlight(
   // Lift efficiency scales smoothly with airspeed ratio
   const speedRatio = clamp(plane.airspeed / cfg.cruiseSpeed, 0.65, 1.45);
   const effectiveSink = cfg.baseSinkRate / speedRatio;
-  const boostLift = plane.boostTimer > 0 ? 1.4 : 0;
+  const boostLift = plane.boostTimer > 0 ? 0.7 : 0;
 
   const targetVx = fwdX * plane.airspeed + air.force.x * cfg.airflowMultiplier * 0.25;
   const targetVy = fwdY * plane.airspeed - effectiveSink + boostLift;
@@ -246,9 +266,12 @@ export function stepFlight(
   const vertBlend = clamp(3.6 * dt, 0, 1);
   plane.vel.y += (targetVy - plane.vel.y) * vertBlend;
   plane.vel.y += air.force.y * cfg.airflowMultiplier * dt;
-  plane.vel.y = clamp(plane.vel.y, -7.5, 7.8);
+  plane.vel.y = clamp(plane.vel.y, -MAX_SINK_SPEED, MAX_CLIMB_SPEED);
 
-  // 6. Integrate position
+  // 6. Integrate position (remember where we were, for swept wall / hoop tests)
+  plane.prevPos.x = plane.pos.x;
+  plane.prevPos.y = plane.pos.y;
+  plane.prevPos.z = plane.pos.z;
   plane.pos.x += plane.vel.x * dt;
   plane.pos.y += plane.vel.y * dt;
   plane.pos.z += plane.vel.z * dt;
@@ -263,6 +286,9 @@ export function stepFlight(
     plane.pos.x = fallback.x;
     plane.pos.y = fallback.y;
     plane.pos.z = fallback.z;
+    plane.prevPos.x = fallback.x;
+    plane.prevPos.y = fallback.y;
+    plane.prevPos.z = fallback.z;
     plane.vel.x = cfg.cruiseSpeed;
     plane.vel.y = 0;
     plane.vel.z = 0;

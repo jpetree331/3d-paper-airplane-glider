@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PaperStyleId, PlaneState } from '../sim/types.ts';
+import { PLANE_VISUAL_SCALE } from '../sim/flight.ts';
 
 export interface PaperStyleMeta {
   id: PaperStyleId;
@@ -283,6 +284,8 @@ export class PaperPlaneActor {
     this.visualGroup.add(this.boostGlow);
 
     this.root.add(this.visualGroup);
+    // Draw the plane at the same scale the physics uses (sim/flight.ts PLANE_RADIUS).
+    this.root.scale.setScalar(PLANE_VISUAL_SCALE);
 
     // Twin wingtip air trails (live in world space; caller adds trailsGroup to scene)
     this.leftTrailPts = new Float32Array(TRAIL_POINTS * 3);
@@ -337,10 +340,10 @@ export class PaperPlaneActor {
       const idx = i * 3;
       this.leftTrailPts[idx] = pos.x;
       this.leftTrailPts[idx + 1] = pos.y;
-      this.leftTrailPts[idx + 2] = pos.z - 0.6;
+      this.leftTrailPts[idx + 2] = pos.z - 0.6 * PLANE_VISUAL_SCALE;
       this.rightTrailPts[idx] = pos.x;
       this.rightTrailPts[idx + 1] = pos.y;
-      this.rightTrailPts[idx + 2] = pos.z + 0.6;
+      this.rightTrailPts[idx + 2] = pos.z + 0.6 * PLANE_VISUAL_SCALE;
     }
     this.leftTrail.geometry.attributes.position.needsUpdate = true;
     this.rightTrail.geometry.attributes.position.needsUpdate = true;
@@ -353,14 +356,15 @@ export class PaperPlaneActor {
 
     // Orient plane: yaw around Y (0 = +X), pitch around local Z (+pitch = nose up), roll around local X (+roll = bank right)
     // Using YZX Euler order matches yaw -> pitch -> roll cleanly for +X forward craft!
-    this._euler.set(-state.roll, state.yaw, state.pitch, 'YZX');
+    // Rx(+roll) lowers the +Z (right) wing for a right turn; Sprint 4 used -roll and banked outward.
+    this._euler.set(state.roll, state.yaw, state.pitch, 'YZX');
     this.root.quaternion.setFromEuler(this._euler);
 
     // Tactile buoyant wing flutter when riding updrafts or bouncing
     const updraftWobble = state.inUpdraft ? Math.sin(this.elapsed * 16) * 0.06 : 0;
     const bounceSpin = state.bounceTimer > 0 ? Math.sin(state.bounceTimer * 28) * 0.18 : 0;
     this.visualGroup.rotation.x = updraftWobble + bounceSpin;
-    this.visualGroup.position.y = state.inUpdraft ? Math.sin(this.elapsed * 11) * 0.04 : 0;
+    this.visualGroup.position.y = state.inUpdraft ? Math.sin(this.elapsed * 11) * 0.06 : 0;
 
     // Blink gently during post-respawn invulnerability
     if (state.invulnTimer > 0) {
