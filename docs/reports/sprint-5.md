@@ -121,3 +121,18 @@ step 1 of the fix plan. Research written before code:
 - **Not verified:** long real-hands play (all input came from scripted key events or pinned
   positions); gamepad and touch; FPS on a mid-range laptop; the other two lighting presets
   with the new front walls; sound (the test tab is muted).
+
+## Independent verification (2026-12-10)
+Verifier: Claude Sonnet (separate thread, a different model from the builder), checked commit `ddffecd` in a
+detached worktree. **Verdict: PASS**, no must-fix items.
+- Re-ran `pnpm install --frozen-lockfile`, `pnpm test` (6 files, 32 tests) and `pnpm build`
+  (38 modules, 650.65 kB); all passed. Confirmed `__paperWings` is absent from `dist/`.
+- Checked every number in this report against the code; no false claims found.
+- Changes this report didn't mention, now disclosed: the updraft wobble amplitude on the plane
+  went from 0.04 to 0.06 u (cosmetic), and the hazard clock (`simClockSec`) also drives the
+  title and victory screens, so toasters animate there as before but on the sim clock.
+- Notes taken forward to Sprint 6/7, none blocking:
+  - the doorway check could use the crossing point instead of the end-of-step position;
+  - the playthrough test could also assert pickups;
+  - dollhouse cutaway hides the conservatory roof ribs, which cast shadows; check
+    shadows in all three lighting presets during the art pass.
