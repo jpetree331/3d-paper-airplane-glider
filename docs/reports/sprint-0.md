@@ -27,6 +27,6 @@
 - 2-op FM Web Audio synth, particle juice, README, and live browser QA (Sprint 4).
 
 ## Verification
-- `pnpm --dir e:\git\3d-paper-airplane-glider test`: **PASS** — 1 test file, 5/5 tests passed (`tests/flight.test.ts`).
-- `pnpm --dir e:\git\3d-paper-airplane-glider build`: **PASS** — `tsc --noEmit` exited 0; `vite build` produced `dist/` in 887ms.
+- `pnpm test`: **PASS** — 1 test file, 5/5 tests passed (`tests/flight.test.ts`).
+- `pnpm build`: **PASS** — `tsc --noEmit` exited 0; `vite build` produced `dist/` in 887ms.
 - Live browser visual verification: deferred until Sprint 3/4 when full house + render stack + HUD are wired.

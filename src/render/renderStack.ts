@@ -176,19 +176,26 @@ export class ArtPipelineRenderStack {
   /**
    * Wraps GTAOPass visibility override so transparent airflow ribbons, dust motes,
    * guide trails, and custom-normal leaf cards (`userData.noAO = true`) never speckle AO.
+   * Supports both Three.js r170 (`overrideVisibility`/`restoreVisibility`) and r180+
+   * (`_overrideVisibility`/`_restoreVisibility`).
    */
   private patchGtaoSkipNoAO(scene: THREE.Scene): void {
-    const passAny = this.gtaoPass as unknown as {
-      _overrideVisibility?: () => void;
-      _restoreVisibility?: () => void;
-    };
+    const passAny = this.gtaoPass as unknown as Record<string, (() => void) | undefined>;
+    const overrideKey =
+      typeof passAny.overrideVisibility === 'function'
+        ? 'overrideVisibility'
+        : '_overrideVisibility';
+    const restoreKey =
+      typeof passAny.restoreVisibility === 'function'
+        ? 'restoreVisibility'
+        : '_restoreVisibility';
 
     const hiddenForAO: THREE.Object3D[] = [];
-    const origOverride = passAny._overrideVisibility?.bind(this.gtaoPass);
-    const origRestore = passAny._restoreVisibility?.bind(this.gtaoPass);
+    const origOverride = passAny[overrideKey]?.bind(this.gtaoPass);
+    const origRestore = passAny[restoreKey]?.bind(this.gtaoPass);
 
     if (origOverride && origRestore) {
-      passAny._overrideVisibility = () => {
+      passAny[overrideKey] = () => {
         origOverride();
         hiddenForAO.length = 0;
         scene.traverse((obj) => {
@@ -198,7 +205,7 @@ export class ArtPipelineRenderStack {
           }
         });
       };
-      passAny._restoreVisibility = () => {
+      passAny[restoreKey] = () => {
         for (let i = 0; i < hiddenForAO.length; i++) {
           hiddenForAO[i].visible = true;
         }

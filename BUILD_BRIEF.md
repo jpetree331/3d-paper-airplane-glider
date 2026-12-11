@@ -4,7 +4,7 @@
 | Component | Pinned Version / Config |
 |---|---|
 | Runtime / Language | TypeScript `5.7.3` (strict mode, ES2022, bundler resolution) |
-| Bundler / Dev Server | Vite `6.0.11` (locked port `5174`, `strictPort: false` fallback for preview) |
+| Bundler / Dev Server | Vite `6.0.11` (locked port `5847`, `host: '127.0.0.1'`, `strictPort: true`) |
 | 3D Renderer | Three.js `0.170.0` (`@types/three` `0.170.0`) |
 | Test Runner | Vitest `2.1.8` (headless unit & simulation tests) |
 | Package Manager | `pnpm` (Node `22+`) |

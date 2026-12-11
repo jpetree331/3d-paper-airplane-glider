@@ -14,7 +14,7 @@ Entry point for any AI agent working on this repository.
 
 ## Commands
 - `pnpm install` — Install pinned dependencies
-- `pnpm dev` — Run Vite dev server on `http://localhost:5174`
+- `pnpm dev` — Run Vite dev server on `http://127.0.0.1:5847`
 - `pnpm test` — Run Vitest headless simulation & invariant test suite
 - `pnpm build` — Run TypeScript strict check (`tsc --noEmit`) + production Vite bundle
 - `pnpm preview` — Serve production build locally

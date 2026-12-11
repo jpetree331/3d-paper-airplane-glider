@@ -148,7 +148,8 @@ body,
 }
 
 .pill-btn {
-  flex: 1 1 120px;
+  flex: 1 1 132px;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -456,5 +457,14 @@ body,
   }
   to {
     opacity: 1;
+  }
+}
+
+@media (max-width: 960px) {
+  .room-banner {
+    top: 118px;
+  }
+  .pipeline-panel {
+    top: 118px;
   }
 }

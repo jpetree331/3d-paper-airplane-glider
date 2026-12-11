@@ -106,7 +106,8 @@ export class GameHud {
     }
     if (this.airTagEl) {
       if (plane.activeAirflowLabel) {
-        this.airTagEl.textContent = `↑ ${plane.activeAirflowLabel}`;
+        const isDown = plane.activeAirflowLabel.toLowerCase().includes('wash');
+        this.airTagEl.textContent = `${isDown ? '↓' : '↑'} ${plane.activeAirflowLabel}`;
         this.airTagEl.classList.add('visible');
       } else {
         this.airTagEl.classList.remove('visible');

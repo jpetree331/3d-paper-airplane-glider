@@ -20,13 +20,48 @@ export class InputController {
   private virtualPitch = 0;
   private boostQueued = false;
   private prevGamepadButtons: boolean[] = [];
+  private activeTouchId: number | null = null;
+  private touchOriginX = 0;
+  private touchOriginY = 0;
+  private touchTarget: HTMLElement | null = null;
 
-  constructor(callbacks: ActionCallbacks = {}) {
+  constructor(callbacks: ActionCallbacks = {}, touchTarget?: HTMLElement | null) {
     this.callbacks = callbacks;
+    this.touchTarget = touchTarget ?? null;
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
+
+    if (this.touchTarget) {
+      this.touchTarget.addEventListener('pointerdown', this.handlePointerDown);
+      window.addEventListener('pointermove', this.handlePointerMove);
+      window.addEventListener('pointerup', this.handlePointerUp);
+      window.addEventListener('pointercancel', this.handlePointerUp);
+    }
   }
+
+  private handlePointerDown = (e: PointerEvent): void => {
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    if (this.activeTouchId !== null) return;
+    this.activeTouchId = e.pointerId;
+    this.touchOriginX = e.clientX;
+    this.touchOriginY = e.clientY;
+    this.setVirtualAxes(0, 0);
+  };
+
+  private handlePointerMove = (e: PointerEvent): void => {
+    if (this.activeTouchId === null || e.pointerId !== this.activeTouchId) return;
+    const maxDrag = 72;
+    const dx = Math.max(-1, Math.min(1, (e.clientX - this.touchOriginX) / maxDrag));
+    const dy = Math.max(-1, Math.min(1, (this.touchOriginY - e.clientY) / maxDrag));
+    this.setVirtualAxes(dx, dy);
+  };
+
+  private handlePointerUp = (e: PointerEvent): void => {
+    if (this.activeTouchId === null || e.pointerId !== this.activeTouchId) return;
+    this.activeTouchId = null;
+    this.setVirtualAxes(0, 0);
+  };
 
   public setCallbacks(callbacks: ActionCallbacks): void {
     this.callbacks = callbacks;
@@ -133,5 +168,11 @@ export class InputController {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
+    if (this.touchTarget) {
+      this.touchTarget.removeEventListener('pointerdown', this.handlePointerDown);
+      window.removeEventListener('pointermove', this.handlePointerMove);
+      window.removeEventListener('pointerup', this.handlePointerUp);
+      window.removeEventListener('pointercancel', this.handlePointerUp);
+    }
   }
 }

@@ -21,5 +21,5 @@
 - Complete 5-room miniature diorama assembly, collectible meshes, and HUD/game loop (Sprint 3).
 
 ## Verification
-- `pnpm --dir e:\git\3d-paper-airplane-glider test`: **PASS** — 2 test files, 9/9 tests passed (`tests/flight.test.ts`, `tests/collision.test.ts`).
-- `pnpm --dir e:\git\3d-paper-airplane-glider build`: **PASS** — `tsc --noEmit` exited 0; `vite build` succeeded in 902ms.
+- `pnpm test`: **PASS** — 2 test files, 9/9 tests passed (`tests/flight.test.ts`, `tests/collision.test.ts`).
+- `pnpm build`: **PASS** — `tsc --noEmit` exited 0; `vite build` succeeded in 902ms.

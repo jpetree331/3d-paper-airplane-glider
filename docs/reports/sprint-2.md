@@ -22,5 +22,5 @@
 - FM Web Audio synth, flight particles, README, and live browser visual QA (Sprint 4).
 
 ## Verification
-- `pnpm --dir e:\git\3d-paper-airplane-glider test`: **PASS** — 2 test files, 9/9 tests passed.
-- `pnpm --dir e:\git\3d-paper-airplane-glider build`: **PASS** — `tsc --noEmit` exited 0; `vite build` succeeded in 930ms.
+- `pnpm test`: **PASS** — 2 test files, 9/9 tests passed.
+- `pnpm build`: **PASS** — `tsc --noEmit` exited 0; `vite build` succeeded in 930ms.

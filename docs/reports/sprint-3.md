@@ -27,5 +27,5 @@
 - 2-operator FM Web Audio engine, confetti/sparkle particles, floor drop-shadow depth helper, public `README.md`, live browser visual QA, and independent verifier pass (Sprint 4).
 
 ## Verification
-- `pnpm --dir e:\git\3d-paper-airplane-glider test`: **PASS** — 3 test files, 11/11 tests passed (`tests/flight.test.ts`, `tests/collision.test.ts`, `tests/gameState.test.ts`).
-- `pnpm --dir e:\git\3d-paper-airplane-glider build`: **PASS** — `tsc --noEmit` exited 0; `vite build` bundled 34 modules in 1.26s.
+- `pnpm test`: **PASS** — 3 test files, 11/11 tests passed (`tests/flight.test.ts`, `tests/collision.test.ts`, `tests/gameState.test.ts`).
+- `pnpm build`: **PASS** — `tsc --noEmit` exited 0; `vite build` bundled 34 modules in 1.26s.
