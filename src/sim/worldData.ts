@@ -139,6 +139,13 @@ export function createWorldLayout(): WorldLayout {
       bounds: { minX: 42.5, minY: 0, minZ: -6.8, maxX: 48.2, maxY: 2.8, maxZ: -4.4 },
     },
     {
+      id: 'living_chimney',
+      roomIndex: 1,
+      kind: 'furniture',
+      label: 'Brick Chimney',
+      bounds: { minX: 43.75, minY: 2.8, minZ: -6.75, maxX: 46.95, maxY: 8.8, maxZ: -5.05 },
+    },
+    {
       id: 'living_sofa',
       roomIndex: 1,
       kind: 'furniture',
@@ -161,21 +168,66 @@ export function createWorldLayout(): WorldLayout {
       label: 'Back Counter',
       bounds: { minX: 56.0, minY: 0, minZ: -6.4, maxX: 77.5, maxY: 2.5, maxZ: -4.3 },
     },
+    // Table drawn as a top slab on one centre leg (houseBuilder) - collide with exactly that,
+    // so the plane can fly under the tabletop (audit B16).
     {
       id: 'kitchen_table',
       roomIndex: 2,
       kind: 'furniture',
       label: 'Breakfast Table',
-      bounds: { minX: 72.5, minY: 0, minZ: 1.8, maxX: 77.6, maxY: 2.2, maxZ: 5.4 },
+      bounds: { minX: 72.5, minY: 1.96, minZ: 1.8, maxX: 77.6, maxY: 2.2, maxZ: 5.4 },
+    },
+    {
+      id: 'kitchen_table_leg',
+      roomIndex: 2,
+      kind: 'furniture',
+      label: 'Breakfast Table',
+      bounds: { minX: 74.8, minY: 0, minZ: 3.35, maxX: 75.3, maxY: 2.0, maxZ: 3.85 },
+    },
+    {
+      id: 'kitchen_pan_rack',
+      roomIndex: 2,
+      kind: 'furniture',
+      label: 'Copper Pan Rack',
+      bounds: { minX: 61.0, minY: 6.6, minZ: -3.8, maxX: 65.3, maxY: 7.7, maxZ: -3.2 },
     },
 
     // --- Room 3: Playroom Loft ---
+    // Block castle is three stacked blocks (houseBuilder); one box per tier (audit B16).
     {
       id: 'playroom_blocks',
       roomIndex: 3,
       kind: 'furniture',
       label: 'Wooden Block Castle',
-      bounds: { minX: 84.5, minY: 0, minZ: -4.4, maxX: 88.2, maxY: 3.1, maxZ: -1.4 },
+      bounds: { minX: 84.55, minY: 0, minZ: -4.3, maxX: 88.15, maxY: 1.2, maxZ: -1.5 },
+    },
+    {
+      id: 'playroom_blocks_mid',
+      roomIndex: 3,
+      kind: 'furniture',
+      label: 'Wooden Block Castle',
+      bounds: { minX: 85.05, minY: 1.2, minZ: -4.0, maxX: 87.65, maxY: 2.3, maxZ: -1.8 },
+    },
+    {
+      id: 'playroom_blocks_top',
+      roomIndex: 3,
+      kind: 'furniture',
+      label: 'Wooden Block Castle',
+      bounds: { minX: 85.6, minY: 2.3, minZ: -3.65, maxX: 87.1, maxY: 3.1, maxZ: -2.15 },
+    },
+    {
+      id: 'playroom_lantern_desk',
+      roomIndex: 3,
+      kind: 'furniture',
+      label: 'Paper Lantern',
+      bounds: { minX: 84.95, minY: 8.05, minZ: 2.05, maxX: 86.05, maxY: 9.15, maxZ: 3.15 },
+    },
+    {
+      id: 'playroom_lantern_stairs',
+      roomIndex: 3,
+      kind: 'furniture',
+      label: 'Paper Lantern',
+      bounds: { minX: 98.45, minY: 8.25, minZ: -5.15, maxX: 99.55, maxY: 9.35, maxZ: -4.05 },
     },
     {
       id: 'playroom_drum',
@@ -380,7 +432,8 @@ export function createWorldLayout(): WorldLayout {
       roomIndex: 4,
       kind: 'candle',
       origin: { x: 114.2, y: 4.8, z: -3.9 },
-      bounds: { minX: 113.5, minY: 4.7, minZ: -4.6, maxX: 114.9, maxY: 6.0, maxZ: -3.2 },
+      // The drawn flame: a 0.32 x 0.48 cone at y 5.56 on a 0.75 tall candle (audit B16).
+      bounds: { minX: 114.0, minY: 5.32, minZ: -4.1, maxX: 114.4, maxY: 5.82, maxZ: -3.7 },
       period: 1.5,
       phase: 0,
     },

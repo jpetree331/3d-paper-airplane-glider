@@ -63,6 +63,7 @@ describe('Autopilot playthrough at the tuned speeds', () => {
       const r = runAutopilot(mode);
       expect(r.phase).toBe('victory');
       expect(r.crashes).toBe(0);
+      expect(r.stars).toBeGreaterThanOrEqual(3);
       for (let i = 1; i < r.roomTimes.length; i++) {
         expect(r.roomTimes[i] - r.roomTimes[i - 1]).toBeGreaterThan(4.5);
       }

@@ -114,6 +114,13 @@ export class FmAudioEngine {
     }
   }
 
+  /** Suspends all sound while the tab is hidden (audit B14); resumes when it's visible again. */
+  public setSuspended(suspended: boolean): void {
+    if (!this.ctx) return;
+    if (suspended && this.ctx.state === 'running') void this.ctx.suspend();
+    else if (!suspended && this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
   public setMusicEnabled(enabled: boolean): void {
     this.musicEnabled = enabled;
   }

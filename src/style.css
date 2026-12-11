@@ -468,3 +468,146 @@ body,
     top: 118px;
   }
 }
+
+/* --- Sprint 6: room select, records, pause menu, results table, hint card --- */
+.pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.room-row .room-pill {
+  flex: 1 1 96px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  font-size: 12.5px;
+}
+
+.room-num {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--paper-soft);
+}
+
+.room-stars {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #d9961a;
+}
+
+.practice-tag {
+  margin-left: 8px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #b0681c;
+}
+
+.records-strip {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--paper-soft);
+}
+
+.menu-col {
+  flex-direction: column;
+}
+
+.menu-col > button {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.badge-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffd66b 100%);
+  color: #6b4300;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.room-table {
+  width: 100%;
+  margin: 4px 0 14px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  color: var(--paper-ink);
+}
+
+.room-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(39, 50, 68, 0.08);
+  text-align: left;
+}
+
+.room-table td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-table .r-stars {
+  color: #d9961a;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+.hint-card {
+  /* Top-left under the HUD pills: never over the plane, which sits mid-screen. */
+  position: fixed;
+  left: 16px;
+  top: 64px;
+  width: min(380px, 70vw);
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 12px 30px rgba(20, 29, 44, 0.22);
+  color: var(--paper-ink);
+  font-size: 13.5px;
+  pointer-events: none;
+  animation: fadeIn 300ms ease-out;
+  transition: opacity 350ms ease;
+}
+
+.hint-card.leaving {
+  opacity: 0;
+}
+
+.hint-title {
+  font-weight: 900;
+  margin-bottom: 6px;
+}
+
+.hint-row {
+  margin: 4px 0;
+  line-height: 1.5;
+}
+
+.hint-warn {
+  color: #b0412c;
+  font-weight: 700;
+}
+
+/* Title card: two columns on wide screens so Launch fits without scrolling at 720p */
+@media (min-width: 900px) {
+  .paper-card.title-card {
+    width: min(900px, 95vw);
+  }
+  .title-card .picker-grid {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+  }
+  .title-card .picker-grid > .span-2 {
+    grid-column: 1 / -1;
+  }
+}

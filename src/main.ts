@@ -9,8 +9,11 @@ import {
   consumeRubberBandBoost,
   createRunState,
   loadPreferences,
+  recordRunProgress,
+  restartRoom as restartRoomState,
   savePreferences,
   tickRun,
+  type RunRecordOutcome,
 } from './sim/gameState.ts';
 import { InputController } from './input.ts';
 import { createProceduralMaterials } from './art/textures.ts';
@@ -25,7 +28,7 @@ import { LIGHTING_PRESET_ORDER, LightingRig } from './render/lightingPresets.ts'
 import { ArtPipelineRenderStack } from './render/renderStack.ts';
 import { HouseOcclusion } from './render/occlusion.ts';
 import { CameraRig } from './render/cameraRig.ts';
-import { GameHud } from './ui/hud.ts';
+import { GameHud, type HudContext } from './ui/hud.ts';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud-root') as HTMLElement;
@@ -39,9 +42,18 @@ const renderer = new THREE.WebGLRenderer({
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.12, 320);
 
-const prefs = loadPreferences(typeof window !== 'undefined' ? window.localStorage : null);
+/** localStorage, or null where the browser blocks it (the getter itself can throw; audit B5). */
+function safeStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+const storage = safeStorage();
+const prefs = loadPreferences(storage);
 const layout = createWorldLayout();
-let run = createRunState(layout, prefs.mode, prefs.bestScore);
+let run = createRunState(layout, prefs.mode, prefs.progress[prefs.mode].bestScore);
 let planeState = createPlaneState(layout.rooms[0].spawnPos, prefs.mode, 0);
 
 // Art-pipeline render stack & central lighting rig
@@ -89,9 +101,32 @@ syncGuideVisibility();
 
 const CAMERA_ORDER: CameraMode[] = ['chase', 'side', 'wide'];
 
+/** Room the next run starts in (title-screen room select). Not saved between sessions. */
+let selectedStartRoom = 0;
+/** What the last finished run changed in saved progress, for the results badges. */
+let lastRecord: RunRecordOutcome | null = null;
+/** Seconds left before a crashed Classic plane is replaced (lets the crash read). */
+let respawnDelay = 0;
+/** Seconds the first-flight hint card has been up. */
+let hintTimer = 0;
+const RESPAWN_DELAY_SEC = 0.9;
+/** Brief invariant 3: 1.5 s of invulnerability after a respawn (Sprint 4 used 1.6). */
+const RESPAWN_INVULN_SEC = 1.5;
+const HINT_MAX_SEC = 14;
+
+const roomNames = layout.rooms.map((r) => r.name);
+const hudContext = (): HudContext => ({ roomNames, startRoom: selectedStartRoom, lastRecord });
+const rerender = (): void => hud.renderScreen(run, prefs, renderStack.getToggles(), hudContext());
+
 const persistPrefs = (): void => {
-  prefs.bestScore = Math.max(prefs.bestScore, run.bestScore);
-  savePreferences(prefs, window.localStorage);
+  savePreferences(prefs, storage);
+};
+
+/** Fold the current run into saved progress (unlocks, star records, bests) and save. */
+const recordProgress = (): RunRecordOutcome => {
+  const outcome = recordRunProgress(prefs.progress[run.mode], run);
+  persistPrefs();
+  return outcome;
 };
 
 const resetCollectibles = (): void => {
@@ -100,29 +135,96 @@ const resetCollectibles = (): void => {
   }
 };
 
-const startNewRun = (): void => {
+const startNewRun = (startRoom = 0): void => {
   audio.unlock();
   resetCollectibles();
-  run = createRunState(layout, prefs.mode, prefs.bestScore);
+  const unlocked = prefs.progress[prefs.mode].furthestRoom;
+  const start = Math.max(0, Math.min(unlocked, startRoom));
+  selectedStartRoom = start;
+  lastRecord = null;
+  respawnDelay = 0;
+  run = createRunState(layout, prefs.mode, prefs.progress[prefs.mode].bestScore, start);
   run.phase = 'playing';
-  planeState = createPlaneState(layout.rooms[0].spawnPos, prefs.mode, 0);
+  const room = layout.rooms[start];
+  planeState = createPlaneState(room.spawnPos, prefs.mode, start);
   planeActor.resetTrails(planeState.pos);
+  simAccumulator = 0;
+  input.flying = true;
   syncGuideVisibility();
-  hud.renderScreen(run, prefs, renderStack.getToggles());
-  hud.showRoomBanner(layout.rooms[0].name, layout.rooms[0].subtitle);
+  rerender();
+  hud.showRoomBanner(room.name, room.subtitle);
   audio.playRoomEnter();
+  if (!prefs.seenHints) {
+    hintTimer = 0;
+    input.steeredOnce = false;
+    input.pitchedOnce = false;
+    hud.showHintCard(prefs.mode, prefs.invertPitch);
+  }
 };
 
 const respawnInCurrentRoom = (): void => {
   const room = layout.rooms[run.currentRoomIndex] ?? layout.rooms[0];
   planeState = createPlaneState(room.spawnPos, run.mode, room.index);
-  planeState.invulnTimer = 1.6;
+  planeState.invulnTimer = RESPAWN_INVULN_SEC;
   planeActor.resetTrails(planeState.pos);
+};
+
+const endRun = (): void => {
+  input.flying = false;
+  lastRecord = recordProgress();
+  rerender();
+};
+
+const pauseGame = (): void => {
+  if (run.phase !== 'playing') return;
+  run.phase = 'paused';
+  input.flying = false;
+  rerender();
+};
+
+const resumeGame = (): void => {
+  if (run.phase !== 'paused') return;
+  run.phase = 'playing';
+  input.flying = true;
+  simAccumulator = 0;
+  rerender();
+};
+
+const restartRoom = (): void => {
+  if (run.phase !== 'playing' && run.phase !== 'paused') return;
+  if (respawnDelay > 0) return; // already replacing a plane
+  const wasPaused = run.phase === 'paused';
+  if (wasPaused) {
+    run.phase = 'playing';
+    input.flying = true;
+  }
+  const outcome = restartRoomState(run);
+  if (outcome.gameOver) {
+    endRun();
+    return;
+  }
+  respawnInCurrentRoom();
+  if (run.mode === 'classic') hud.showRoomBanner('Fresh plane', `${run.lives} left`);
+  rerender();
+};
+
+const returnToTitle = (): void => {
+  // Rooms reached and stars found still count, even from an abandoned run.
+  if (run.phase === 'playing' || run.phase === 'paused') recordProgress();
+  run.phase = 'title';
+  input.flying = false;
+  resetCollectibles(); // audit B22: the title preview used to keep pickups hidden
+  planeState.activeRoomIndex = 0;
+  planeState.invulnTimer = 0;
+  if (hud.isHintVisible()) hud.hideHintCard();
+  rerender();
 };
 
 const triggerBoost = (): void => {
   audio.unlock();
   if (run.phase !== 'playing' || !planeState.alive) return;
+  // Pressing again mid-boost doesn't spend another band (audit B20).
+  if (planeState.boostTimer > 0.3) return;
   if (consumeRubberBandBoost(run)) {
     planeState.boostTimer = 0.95;
     audio.playBoostSnap();
@@ -134,23 +236,21 @@ const cycleCamera = (): void => {
   const idx = (CAMERA_ORDER.indexOf(prefs.cameraMode) + 1) % CAMERA_ORDER.length;
   prefs.cameraMode = CAMERA_ORDER[idx];
   persistPrefs();
-  if (run.phase === 'playing') {
-    hud.renderScreen(run, prefs, renderStack.getToggles());
-  }
+  if (run.phase === 'playing' || run.phase === 'paused') rerender();
 };
 
 const selectLighting = (presetId: LightingPresetId): void => {
   prefs.lighting = presetId;
   lightingRig.applyPreset(presetId, renderer, scene);
   persistPrefs();
-  hud.renderScreen(run, prefs, renderStack.getToggles());
+  rerender();
 };
 
 const selectPaperStyle = (style: PaperStyleId): void => {
   prefs.paperStyle = style;
   planeActor.setStyle(style);
   persistPrefs();
-  hud.renderScreen(run, prefs, renderStack.getToggles());
+  rerender();
 };
 
 const toggleMute = (): void => {
@@ -158,24 +258,33 @@ const toggleMute = (): void => {
   prefs.muted = !prefs.muted;
   audio.setMuted(prefs.muted);
   persistPrefs();
-  hud.renderScreen(run, prefs, renderStack.getToggles());
+  rerender();
+};
+
+const toggleInvertPitch = (): void => {
+  prefs.invertPitch = !prefs.invertPitch;
+  input.invertPitch = prefs.invertPitch;
+  persistPrefs();
+  rerender();
 };
 
 const hud = new GameHud(hudRoot, {
   onStartRun: startNewRun,
-  onResume: () => {
-    run.phase = 'playing';
-    hud.renderScreen(run, prefs, renderStack.getToggles());
+  onSelectStartRoom: (room) => {
+    selectedStartRoom = room;
+    rerender();
   },
-  onReturnTitle: () => {
-    run.phase = 'title';
-    hud.renderScreen(run, prefs, renderStack.getToggles());
-  },
+  onPause: pauseGame,
+  onResume: resumeGame,
+  onRestartRoom: restartRoom,
+  onRestartRun: () => startNewRun(run.startRoomIndex),
+  onReturnTitle: returnToTitle,
   onSelectMode: (mode) => {
     prefs.mode = mode;
+    selectedStartRoom = Math.min(selectedStartRoom, prefs.progress[mode].furthestRoom);
     syncGuideVisibility();
     persistPrefs();
-    hud.renderScreen(run, prefs, renderStack.getToggles());
+    rerender();
   },
   onSelectPaper: selectPaperStyle,
   onSelectLighting: selectLighting,
@@ -187,6 +296,7 @@ const hud = new GameHud(hudRoot, {
     audio.setMusicEnabled(prefs.musicEnabled);
     persistPrefs();
   },
+  onToggleInvertPitch: toggleInvertPitch,
   onBoostClick: triggerBoost,
   onTogglePipeline: (patch) => {
     if (typeof patch.guideRibbon === 'boolean') {
@@ -200,8 +310,8 @@ const hud = new GameHud(hudRoot, {
 const input = new InputController(
   {
     onBoost: triggerBoost,
-    onRespawn: () => {
-      if (run.phase === 'playing') respawnInCurrentRoom();
+    onRestartRoom: () => {
+      if (run.phase === 'playing') restartRoom();
     },
     onCycleCamera: cycleCamera,
     onCycleLighting: () => {
@@ -213,25 +323,34 @@ const input = new InputController(
     },
     onToggleMute: toggleMute,
     onTogglePipeline: () => {
-      if (run.phase === 'playing') {
-        hud.togglePipelinePanel(run, prefs, renderStack.getToggles());
-      }
+      if (run.phase === 'playing') hud.togglePipelinePanel(run, prefs, renderStack.getToggles(), hudContext());
     },
     onTogglePause: () => {
-      if (run.phase === 'playing') {
-        run.phase = 'paused';
-        hud.renderScreen(run, prefs, renderStack.getToggles());
-      } else if (run.phase === 'paused') {
-        run.phase = 'playing';
-        hud.renderScreen(run, prefs, renderStack.getToggles());
-      }
+      if (run.phase === 'playing') pauseGame();
+      else if (run.phase === 'paused') resumeGame();
+    },
+    onConfirm: () => {
+      if (run.phase === 'title') startNewRun(selectedStartRoom);
+      else if (run.phase === 'paused') resumeGame();
+      else if (run.phase === 'victory') startNewRun(0);
+      else if (run.phase === 'gameover') startNewRun(run.currentRoomIndex);
     },
   },
   canvas
 );
+input.invertPitch = prefs.invertPitch;
 
-hud.renderScreen(run, prefs, renderStack.getToggles());
+// A hidden tab pauses the flight and silences audio (audit B14).
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    pauseGame();
+    audio.setSuspended(true);
+  } else {
+    audio.setSuspended(false);
+  }
+});
 
+rerender();
 
 let elapsedSec = 0;
 /** Sim clock used for hazards, so toaster timing matches the fixed-step collision tests. */
@@ -250,6 +369,12 @@ function simulateStep(sample: ReturnType<InputController['sample']>, stepDt: num
   run.elapsedRunSec += stepDt;
   simClockSec += stepDt;
   tickRun(run, stepDt);
+  if (respawnDelay > 0) {
+    // A crashed Classic plane lies still for a moment so the crash reads, then a fresh one launches.
+    respawnDelay = Math.max(0, respawnDelay - stepDt);
+    if (respawnDelay === 0) respawnInCurrentRoom();
+    return;
+  }
   stepFlight(planeState, sample, layout, run.mode, stepDt);
 
   const col = resolveWorldInteractions(
@@ -283,8 +408,6 @@ function simulateStep(sample: ReturnType<InputController['sample']>, stepDt: num
     } else if (ev.type === 'crash') {
       audio.playCrash();
       juice.emitBurst(ev.pos, [0xfbf7ee, 0xd8d2c5, 0xeb7a34], 22, 4.8);
-    } else if (ev.type === 'room_enter') {
-      audio.playRoomEnter();
     } else if (ev.type === 'victory') {
       audio.playVictory();
       juice.emitBurst(ev.pos, [0xffd54f, 0x7be0ff, 0xec5d52, 0x6bd48d, 0xffffff], 55, 8.2);
@@ -293,14 +416,20 @@ function simulateStep(sample: ReturnType<InputController['sample']>, stepDt: num
 
   const outcome = applySimEvents(run, col.events);
   if (outcome.enteredRoom) {
+    // Banner and chime only on first arrival in a room (audit B18).
     hud.showRoomBanner(outcome.enteredRoom.name, outcome.enteredRoom.subtitle);
+    audio.playRoomEnter();
+    recordProgress(); // unlock the room for room select right away
   }
   if (outcome.needsRespawn) {
-    respawnInCurrentRoom();
+    respawnDelay = RESPAWN_DELAY_SEC;
+    const left = run.lives === 1 ? 'Last plane!' : `${run.lives} planes left`;
+    hud.showRoomBanner(run.lastCrashReason, left);
   }
   if (outcome.won || outcome.gameOver) {
-    persistPrefs();
-    hud.renderScreen(run, prefs, renderStack.getToggles());
+    planeState.invulnTimer = 0; // audit B22: the plane could blink forever on the victory screen
+    if (hud.isHintVisible()) hud.hideHintCard();
+    endRun();
   }
 }
 
@@ -311,6 +440,7 @@ function animate(now: number): void {
   const dt = Math.min(0.05, frameDt);
   lastNow = now;
   elapsedSec += dt;
+  input.poll(); // gamepad works on every screen (audit B4)
 
   // Hazard animation (toaster pops) runs on the sim clock so visuals match collisions.
   if (run.phase === 'title' || run.phase === 'victory') simClockSec += dt;
@@ -350,6 +480,17 @@ function animate(now: number): void {
     planeActor.syncFromState(planeState, dt);
     juice.update(planeState, layout, dt);
     audio.updateWind(planeState.airspeed, planeState.inUpdraft, true);
+
+    // First-flight hint card: leaves once the player has both steered and pitched (min 4 s),
+    // or after HINT_MAX_SEC; then it never shows again.
+    if (hud.isHintVisible()) {
+      hintTimer += dt;
+      if ((input.steeredOnce && input.pitchedOnce && hintTimer > 4) || hintTimer > HINT_MAX_SEC) {
+        hud.hideHintCard();
+        prefs.seenHints = true;
+        persistPrefs();
+      }
+    }
 
     const activeRoom = layout.rooms[run.currentRoomIndex] ?? layout.rooms[0];
 

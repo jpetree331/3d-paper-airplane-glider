@@ -136,7 +136,7 @@ export interface WorldLayout {
 }
 
 export type SimEvent =
-  | { type: 'star'; id: string; pos: Vec3; points: number }
+  | { type: 'star'; id: string; roomIndex: number; pos: Vec3; points: number }
   | { type: 'ring'; id: string; pos: Vec3; points: number; combo: number }
   | { type: 'rubberband'; id: string; pos: Vec3 }
   | { type: 'boost'; pos: Vec3 }

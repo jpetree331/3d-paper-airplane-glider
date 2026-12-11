@@ -8,6 +8,15 @@ Fly a hand-folded 3D paper airplane through **5 interconnected sunlit miniature 
 
 ## Highlights
 
+- **A real glide**: a small paper plane in a big room. It always sinks a little, so you ride
+  floor vents and thermals to stay up, thread the wind hoops, and find the golden arch out of
+  the house. About 6-8 seconds across each room at cruise, and room to turn around anywhere.
+- **Game structure**: room checkpoints, room select for every room you've reached, a pause
+  menu (resume, restart room, restart run, quit), a results screen with stars and time per
+  room, and saved best score and time per mode. First flight shows a short controls card.
+- **A camera that never loses the plane**: dollhouse cutaway in Side and Cinematic views,
+  walls that fade when they get between you and the plane, and a Chase camera that swings
+  around corners instead of hiding behind a wall.
 - **Two Joyful Flight Modes**:
   - **Cozy Explorer (Kid-Friendly / No-Fail)**: Gentle sink rate, subtle auto-leveling, glowing swirling wind-guide ribbon, and playful soft bounces off walls/furniture — ideal for 4–6 year olds!
   - **Classic Glider (Arcade Challenge)**: 3 Paper Planes, true pitch-for-speed energy exchange, spinning ceiling fans, timed pop-up toasters, flickering lantern candles, Wind Hoop combo multipliers, and Rubber-Band Boosters.
@@ -33,15 +42,18 @@ Fly a hand-folded 3D paper airplane through **5 interconnected sunlit miniature 
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Bank Left / Right | `A` / `D` or `←` / `→` | Left Stick X |
-| Climb (Flare) / Dive (Speed) | `W` / `S` or `↑` / `↓` | Left Stick Y |
+| Bank Left / Right | `A` / `D` or `←` / `→` | Left Stick X or D-pad |
+| Climb / Dive (swap with **Invert Pitch** on the title or pause menu) | `W` / `S` or `↑` / `↓` | Left Stick Y or D-pad |
 | Rubber-Band Boost | `Space` / `Shift` | `A` |
-| Respawn in Current Room | `R` | `B` |
+| Launch / Resume / Fly Again (menus) | `Enter` | `A` |
+| Restart Room (costs a plane in Classic) | `R` | `B` |
 | Cycle Camera (`Chase` / `Classic Side` / `Cinematic`) | `C` | `Y` |
 | Cycle Lighting (`Morning` / `Afternoon` / `Sunset`) | `L` | `X` |
 | Toggle Sound | `M` | — |
 | Toggle Live Art Pipeline Inspector | `P` | — |
-| Pause / Menu | `Esc` | `Start` |
+| Pause | `Esc` or the ❚❚ Pause button | `Start` |
+
+Touch: drag on the screen to steer and pitch. Switching tabs pauses the game automatically.
 
 ---
 

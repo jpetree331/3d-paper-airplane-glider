@@ -111,7 +111,7 @@ input and HUD bugs (B4, B5, B11-B22).
   that match the visuals; decor in updraft paths given colliders or moved; R costing a life in
   Classic; audio paused in hidden tabs.
 - **VERIFY**: tests for every new state transition and fix; a browser playthrough in both modes.
-- **REPORT & COMMIT**: `docs/reports/sprint-6.md`, `Sprint 6: ...`.
+- **REPORT & COMMIT**: `docs/reports/sprint-6.md`, `Sprint 6: room select, pause menu, results, saved progress, and gameplay fixes`.
 
 ### Sprint 7 - Art and readability pass (art-pipeline process)
 **Goal**: Judge the plane, pickups and hazards from the real game camera and fix what doesn't

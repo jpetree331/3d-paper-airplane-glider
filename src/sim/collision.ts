@@ -110,6 +110,12 @@ export function resolveWorldInteractions(
 
   const roomIdx = findRoomIndex(plane.pos.x, layout.rooms);
   const room = layout.rooms[roomIdx];
+  // One bounce event per contact: while a bounce is still settling (bounceTimer), keep
+  // resolving the overlap but don't re-fire the sound and particles every step (audit B12).
+  const canEmitBounce = plane.bounceTimer <= 0.05;
+  const emitBounce = (kind: 'soft' | 'drum'): void => {
+    if (canEmitBounce || kind === 'drum') events.push({ type: 'bounce', pos: { ...plane.pos }, kind });
+  };
 
   // 1. Check Victory Balcony Arch first!
   if (pointInAABB(plane.pos, layout.victoryArch, 0.35)) {
@@ -148,7 +154,7 @@ export function resolveWorldInteractions(
     plane.pos.x = eastLimit - 0.05;
     if (mode === 'cozy' || plane.invulnTimer > 0) {
       softBouncePlane(plane, mode, -1, 0, 0, false);
-      events.push({ type: 'bounce', pos: { ...plane.pos }, kind: 'soft' });
+      emitBounce('soft');
     } else {
       plane.alive = false;
       events.push({ type: 'crash', pos: { ...plane.pos }, reason: 'Bumped the conservatory glass' });
@@ -170,7 +176,7 @@ export function resolveWorldInteractions(
     plane.pos.y = floorLimit;
     if (mode === 'cozy' || plane.invulnTimer > 0) {
       softBouncePlane(plane, mode, 0, 1, 0, false);
-      events.push({ type: 'bounce', pos: { ...plane.pos }, kind: 'soft' });
+      emitBounce('soft');
     } else {
       plane.alive = false;
       events.push({ type: 'crash', pos: { ...plane.pos }, reason: 'Landed on the floor' });
@@ -189,7 +195,15 @@ export function resolveWorldInteractions(
     const curSide = plane.pos.x - door.x;
     const crossed = (prevSide < 0 && curSide >= 0) || (prevSide > 0 && curSide <= 0);
     if (!crossed && Math.abs(curSide) >= reach) continue;
-    if (isInsideDoorway(plane.pos.y, plane.pos.z, r)) continue;
+    // Judge the doorway where the path actually crossed the wall plane, not where it ended.
+    let checkY = plane.pos.y;
+    let checkZ = plane.pos.z;
+    if (crossed && prevSide !== curSide) {
+      const t = prevSide / (prevSide - curSide);
+      checkY = plane.prevPos.y + (plane.pos.y - plane.prevPos.y) * t;
+      checkZ = plane.prevPos.z + (plane.pos.z - plane.prevPos.z) * t;
+    }
+    if (isInsideDoorway(checkY, checkZ, r)) continue;
 
     // Which side did we come from? Use the previous position so tunneling can't flip it.
     const pushDir = prevSide !== 0 ? Math.sign(prevSide) : Math.sign(curSide) || -1;
@@ -202,7 +216,7 @@ export function resolveWorldInteractions(
       plane.pos.z += clamp(doorCenterZ - plane.pos.z, -0.4, 0.4);
       plane.vel.y = Math.max(plane.vel.y, 0.8);
       plane.bounceTimer = 0.35;
-      events.push({ type: 'bounce', pos: { ...plane.pos }, kind: 'soft' });
+      emitBounce('soft');
     } else {
       plane.alive = false;
       events.push({ type: 'crash', pos: { ...plane.pos }, reason: 'Clipped the doorway frame' });
@@ -220,21 +234,34 @@ export function resolveWorldInteractions(
     if (solid.kind === 'bouncy') {
       plane.pos.y = solid.bounds.maxY + PLANE_RADIUS + 0.1;
       softBouncePlane(plane, mode, 0, 1, 0, true);
-      events.push({ type: 'bounce', pos: { ...plane.pos }, kind: 'drum' });
+      emitBounce('drum');
       continue;
     }
 
     if (mode === 'cozy' || plane.invulnTimer > 0) {
-      // Lift smoothly over furniture in Cozy mode
-      const aboveTop = plane.pos.y >= solid.bounds.maxY - 0.35;
-      if (aboveTop) {
-        plane.pos.y = solid.bounds.maxY + PLANE_RADIUS + 0.08;
+      // Push out along the shallowest axis, so side hits deflect sideways or backward instead
+      // of letting the plane slide through the furniture body (audit B13).
+      const b = solid.bounds;
+      const r = PLANE_RADIUS;
+      const outUp = b.maxY + r - plane.pos.y;
+      const outNegX = plane.pos.x - (b.minX - r);
+      const outPosX = b.maxX + r - plane.pos.x;
+      const outNegZ = plane.pos.z - (b.minZ - r);
+      const outPosZ = b.maxZ + r - plane.pos.z;
+      const best = Math.min(outUp, outNegX, outPosX, outNegZ, outPosZ);
+      if (best === outUp) {
+        plane.pos.y = b.maxY + r + 0.08;
         softBouncePlane(plane, mode, 0, 1, 0, false);
+      } else if (best === outNegX || best === outPosX) {
+        const dir = best === outNegX ? -1 : 1;
+        plane.pos.x = dir < 0 ? b.minX - r - 0.05 : b.maxX + r + 0.05;
+        softBouncePlane(plane, mode, dir, 0.3, 0, false);
       } else {
-        const pushZ = plane.pos.z >= (solid.bounds.minZ + solid.bounds.maxZ) * 0.5 ? 1 : -1;
-        softBouncePlane(plane, mode, 0, 0.5, pushZ, false);
+        const dir = best === outNegZ ? -1 : 1;
+        plane.pos.z = dir < 0 ? b.minZ - r - 0.05 : b.maxZ + r + 0.05;
+        softBouncePlane(plane, mode, 0, 0.3, dir, false);
       }
-      events.push({ type: 'bounce', pos: { ...plane.pos }, kind: 'soft' });
+      emitBounce('soft');
     } else {
       plane.alive = false;
       events.push({
@@ -276,7 +303,7 @@ export function resolveWorldInteractions(
         reason = 'Clipped the spinning ceiling fan!';
       }
     } else if (hz.kind === 'candle') {
-      if (pointInAABB(plane.pos, hz.bounds, 0.2)) {
+      if (pointInAABB(plane.pos, hz.bounds, PLANE_RADIUS)) {
         hit = true;
         reason = 'Singed by the lantern candle!';
       }
@@ -286,7 +313,7 @@ export function resolveWorldInteractions(
       if (mode === 'cozy' || plane.invulnTimer > 0) {
         const pushY = hz.kind === 'ceiling_fan' ? -1 : 1;
         softBouncePlane(plane, mode, 0, pushY, plane.pos.z >= hz.origin.z ? 0.6 : -0.6, false);
-        events.push({ type: 'bounce', pos: { ...plane.pos }, kind: 'soft' });
+        emitBounce('soft');
       } else {
         plane.alive = false;
         events.push({ type: 'crash', pos: { ...plane.pos }, reason });
@@ -328,7 +355,7 @@ export function resolveWorldInteractions(
     if (hit) {
       item.collected = true;
       if (item.kind === 'star') {
-        events.push({ type: 'star', id: item.id, pos: { ...item.pos }, points: 100 });
+        events.push({ type: 'star', id: item.id, roomIndex: item.roomIndex, pos: { ...item.pos }, points: 100 });
       } else if (item.kind === 'ring') {
         currentCombo += 1;
         plane.boostTimer = Math.max(plane.boostTimer, 0.65);

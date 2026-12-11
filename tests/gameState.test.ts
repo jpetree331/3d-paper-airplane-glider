@@ -5,6 +5,7 @@ import {
   consumeRubberBandBoost,
   createRunState,
   DEFAULT_PREFERENCES,
+  defaultPreferences,
   loadPreferences,
   savePreferences,
   type StorageLike,
@@ -35,15 +36,19 @@ describe('Game state progression & resilient localStorage (Sprint 3)', () => {
     const loaded = loadPreferences(invalidFields);
     expect(loaded.mode).toBe('cozy');
     expect(loaded.lighting).toBe('morning');
-    expect(loaded.bestScore).toBe(0);
+    expect(loaded.progress.cozy.bestScore).toBe(0);
 
     // Valid round-trip
     const mem = createMemoryStorage();
-    savePreferences({ ...DEFAULT_PREFERENCES, mode: 'classic', lighting: 'sunset', bestScore: 2450 }, mem);
+    const saved = defaultPreferences();
+    saved.mode = 'classic';
+    saved.lighting = 'sunset';
+    saved.progress.classic.bestScore = 2450;
+    savePreferences(saved, mem);
     const roundTrip = loadPreferences(mem);
     expect(roundTrip.mode).toBe('classic');
     expect(roundTrip.lighting).toBe('sunset');
-    expect(roundTrip.bestScore).toBe(2450);
+    expect(roundTrip.progress.classic.bestScore).toBe(2450);
   });
 
   it('tracks stars, wind hoop combos, rubber bands, Classic lives, and Victory cleanly', () => {
@@ -53,7 +58,7 @@ describe('Game state progression & resilient localStorage (Sprint 3)', () => {
 
     // Collect star + ring + rubberband
     const res1 = applySimEvents(run, [
-      { type: 'star', id: 's1', pos: { x: 1, y: 1, z: 0 }, points: 100 },
+      { type: 'star', id: 's1', roomIndex: 0, pos: { x: 1, y: 1, z: 0 }, points: 100 },
       { type: 'ring', id: 'r1', pos: { x: 2, y: 1, z: 0 }, points: 150, combo: 1 },
       { type: 'rubberband', id: 'b1', pos: { x: 3, y: 1, z: 0 } },
     ]);

@@ -580,12 +580,13 @@ export class SunlitHouseDiorama {
     this.addBox(5.1, 0.24, 3.6, 75.05, 2.08, 3.6, this.mats.oakFurniture);
     this.addBox(0.5, 2.0, 0.5, 75.05, 1.0, 3.6, this.mats.trimWood);
 
-    // Hanging copper cookware rack high above island
-    this.addBox(5.2, 0.12, 0.12, 64.75, 7.6, -0.1, this.mats.walnutFurniture);
+    // Hanging copper cookware rack above the back counter (kitchen_pan_rack). Moved out of
+    // the kettle-steam column in Sprint 6 so the plane never flies through it (audit B17).
+    this.addBox(5.2, 0.12, 0.12, 63.15, 7.6, -3.5, this.mats.walnutFurniture);
     for (let p = 0; p < 3; p++) {
       const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 12), this.mats.copperMetal);
       pan.rotation.x = Math.PI / 2;
-      pan.position.set(63.2 + p * 1.55, 7.1, -0.1);
+      pan.position.set(61.6 + p * 1.55, 7.1, -3.5);
       pan.castShadow = true;
       this.group.add(pan);
     }
@@ -666,7 +667,7 @@ export class SunlitHouseDiorama {
     // Warm hanging paper lanterns
     for (const [lx, ly, lz, col] of [
       [85.5, 8.6, 2.6, 0xffcc66],
-      [99.0, 8.8, -2.5, 0xff9f68],
+      [99.0, 8.8, -4.6, 0xff9f68], // moved out of the stairwell updraft (audit B17)
     ]) {
       const lanternMat = new THREE.MeshStandardMaterial({
         color: col,
