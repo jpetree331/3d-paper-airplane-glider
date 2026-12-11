@@ -162,3 +162,7 @@ Still open from the verifier's nice-to-haves, not fixed here:
   `src/sim` controller);
 - `poll()` creates two closures per frame and the telemetry builds ~8 strings per frame
   (within the written rule, against its spirit).
+
+**Re-verification of `9d3f785`: PASS** (same verifier). It checked out `src` from `6b217dc`
+and confirmed exactly the 3 fix-round tests fail there and pass at `9d3f785`. `pnpm test`
+gives 49 passing and `pnpm build` passes. Practice runs still can't set best score or time.
