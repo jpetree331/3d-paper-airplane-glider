@@ -1,0 +1,24 @@
+{
+  "name": "3d-paper-airplane-glider",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Paper Wings — A sunlit 3D Paper Airplane Glider web game built with Three.js, TypeScript, and the art-pipeline render stack.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "typescript": "5.7.3",
+    "vite": "6.0.11",
+    "vitest": "2.1.8"
+  }
+}
