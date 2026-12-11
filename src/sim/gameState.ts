@@ -172,6 +172,11 @@ export interface RunState {
   roomTimeSec: number[];
   lastCrashReason: string;
   bestScore: number;
+  /**
+   * What this run has changed in saved progress so far. Accumulated across every
+   * recordRunProgress call, so recording on room entry can't hide a badge at the end.
+   */
+  record: RunRecordOutcome;
 }
 
 export function isPracticeRun(run: RunState): boolean {
@@ -207,6 +212,7 @@ export function createRunState(
     roomTimeSec: new Array(layout.rooms.length).fill(0),
     lastCrashReason: '',
     bestScore,
+    record: { newBestScore: false, newBestTime: false, newRoomsUnlocked: false },
   };
 }
 
@@ -330,31 +336,33 @@ export interface RunRecordOutcome {
 }
 
 /**
- * Folds a run into saved progress. Safe to call more than once (it only ever raises values).
- * Rooms reached are unlocked in any run; best score and time only count for full runs that
- * reached the arch.
+ * Folds a run into saved progress. Safe to call more than once (it only ever raises values),
+ * and the returned flags are cumulative for the run.
+ * - Rooms reached and per-room stars count for every run, practice included.
+ * - Best score counts for any full run (started in room 1), won, lost or abandoned.
+ * - Best time only counts for a full run that reached the arch.
  */
 export function recordRunProgress(progress: ModeProgress, run: RunState): RunRecordOutcome {
-  const out: RunRecordOutcome = { newBestScore: false, newBestTime: false, newRoomsUnlocked: false };
+  const rec = run.record;
   if (run.furthestRoomIndex > progress.furthestRoom) {
     progress.furthestRoom = Math.min(ROOM_COUNT - 1, run.furthestRoomIndex);
-    out.newRoomsUnlocked = true;
+    rec.newRoomsUnlocked = true;
   }
   for (let i = 0; i < ROOM_COUNT; i++) {
     const r = roomRating(run, i);
     if (r > progress.roomBestStars[i]) progress.roomBestStars[i] = r;
   }
-  if (run.phase === 'victory' && !isPracticeRun(run)) {
+  if (!isPracticeRun(run)) {
     if (run.score > progress.bestScore) {
       progress.bestScore = run.score;
-      out.newBestScore = true;
+      rec.newBestScore = true;
     }
-    if (progress.bestTimeSec === null || run.elapsedRunSec < progress.bestTimeSec) {
+    if (run.phase === 'victory' && (progress.bestTimeSec === null || run.elapsedRunSec < progress.bestTimeSec)) {
       progress.bestTimeSec = run.elapsedRunSec;
-      out.newBestTime = true;
+      rec.newBestTime = true;
     }
   }
-  return out;
+  return { ...rec };
 }
 
 export function formatTime(sec: number): string {

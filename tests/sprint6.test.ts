@@ -115,6 +115,52 @@ describe('Sprint 6: saved progress', () => {
   });
 });
 
+describe('Sprint 6 fix round (verifier must-fix items)', () => {
+  it('a full Classic run that ends in game over still saves its best score; best time stays victory-only', () => {
+    const layout = createWorldLayout();
+    const progress = createModeProgress();
+    const run = createRunState(layout, 'classic');
+    run.phase = 'playing';
+    run.score = 3000;
+    run.lives = 1;
+    applySimEvents(run, [{ type: 'crash', pos: { x: 0, y: 0, z: 0 }, reason: 'Floor' }]);
+    expect(run.phase).toBe('gameover');
+    const rec = recordRunProgress(progress, run);
+    expect(progress.bestScore).toBe(3000);
+    expect(rec.newBestScore).toBe(true);
+    expect(progress.bestTimeSec).toBeNull();
+  });
+
+  it('badges survive main.ts recording progress on room entry and again at the end', () => {
+    const layout = createWorldLayout();
+    const progress = createModeProgress();
+    const run = createRunState(layout, 'cozy');
+    run.phase = 'playing';
+    // main.ts: first arrival in room 2 -> recordProgress()
+    applySimEvents(run, [roomEnter(1)]);
+    run.score = 400;
+    recordRunProgress(progress, run);
+    // ...later the run ends at the arch -> endRun() -> recordProgress() for the results badges
+    applySimEvents(run, [{ type: 'victory', pos: { x: 0, y: 0, z: 0 } }]);
+    run.elapsedRunSec = 70;
+    const atEnd = recordRunProgress(progress, run);
+    expect(atEnd.newRoomsUnlocked).toBe(true);
+    expect(atEnd.newBestScore).toBe(true);
+    expect(atEnd.newBestTime).toBe(true);
+  });
+
+  it('a Cozy plane bumping a tabletop from below is pushed down, not teleported up through it', () => {
+    const layout = createWorldLayout();
+    const top = layout.solids.find((s) => s.id === 'kitchen_table')!;
+    const plane = createPlaneState({ x: 73.5, y: top.bounds.minY - 0.15, z: 2.5 }, 'cozy', 2);
+    plane.prevPos = { ...plane.pos };
+    plane.invulnTimer = 0;
+    resolveWorldInteractions(plane, layout, 'cozy', 1, 2, 0);
+    expect(plane.pos.y).toBeLessThan(top.bounds.minY);
+    expect(plane.vel.y).toBeLessThan(0);
+  });
+});
+
 describe('Sprint 6: run rules', () => {
   it('room banner and Cozy band top-up only fire on first arrival, not on every doorway crossing', () => {
     const layout = createWorldLayout();

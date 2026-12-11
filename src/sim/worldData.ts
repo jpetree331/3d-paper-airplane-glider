@@ -189,7 +189,7 @@ export function createWorldLayout(): WorldLayout {
       roomIndex: 2,
       kind: 'furniture',
       label: 'Copper Pan Rack',
-      bounds: { minX: 61.0, minY: 6.6, minZ: -3.8, maxX: 65.3, maxY: 7.7, maxZ: -3.2 },
+      bounds: { minX: 60.55, minY: 6.6, minZ: -3.8, maxX: 65.75, maxY: 7.7, maxZ: -3.2 },
     },
 
     // --- Room 3: Playroom Loft ---

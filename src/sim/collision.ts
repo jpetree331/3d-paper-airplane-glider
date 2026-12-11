@@ -248,8 +248,14 @@ export function resolveWorldInteractions(
       const outPosX = b.maxX + r - plane.pos.x;
       const outNegZ = plane.pos.z - (b.minZ - r);
       const outPosZ = b.maxZ + r - plane.pos.z;
-      const best = Math.min(outUp, outNegX, outPosX, outNegZ, outPosZ);
-      if (best === outUp) {
+      // Raised solids (tabletops, racks) can be hit from below: allow pushing down too, or a
+      // plane under the tabletop gets teleported up through it (Sprint 6 verifier).
+      const outDown = b.minY > room.floorY + 0.01 ? plane.pos.y - (b.minY - r) : Infinity;
+      const best = Math.min(outUp, outDown, outNegX, outPosX, outNegZ, outPosZ);
+      if (best === outDown) {
+        plane.pos.y = b.minY - r - 0.05;
+        softBouncePlane(plane, mode, 0, -1, 0, false);
+      } else if (best === outUp) {
         plane.pos.y = b.maxY + r + 0.08;
         softBouncePlane(plane, mode, 0, 1, 0, false);
       } else if (best === outNegX || best === outPosX) {

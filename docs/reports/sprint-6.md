@@ -132,3 +132,33 @@ step 2 of the fix plan.
   script; the handler is a few lines and was reviewed); a real gamepad; touch on a phone;
   sound. The victory test used a teleport, so the room table only showed room 1; the
   autopilot test covers a full run in the sim.
+
+## Fix round (2026-12-10, after independent verification)
+Verifier: Claude Sonnet (separate thread, a different model from the builder), checked commit `6b217dc`. **Verdict: FAIL**, three
+must-fix items, none breaking an invariant:
+1. **Best score wasn't saved on a game over or an abandoned run** (only on victory), which
+   contradicts "bests saved per mode". Fixed in `recordRunProgress`: any full run (started in
+   room 1) can set the best score, whatever the outcome. Best time stays victory-only.
+   Practice runs still can't set either.
+2. **The "New room unlocked!" badge could never appear**: `main.ts` recorded progress on room
+   entry, so the end-of-run call saw nothing new. Fixed by keeping the result flags on the run
+   (`RunState.record`), OR-ed across every `recordRunProgress` call. A test follows `main.ts`'s
+   real flow: record on room entry, then again at the end.
+3. **Cozy push-out sent the plane up through a tabletop it hit from below.** The shallowest-axis
+   push now includes "down" for raised solids (tabletops, racks).
+
+Also fixed from the verifier's nice-to-haves:
+- Restart From Room N now records progress first, which makes this report's "an abandoned
+  run still records rooms and stars" true for that path too.
+- The pan-rack collider now matches the drawn bar (x 60.55–65.75).
+
+Re-checks: `pnpm test` **PASS**, 7 files, 49 tests (3 new in `tests/sprint6.test.ts`, "fix
+round" block; each fails against `6b217dc`). `pnpm build` **PASS**.
+
+Still open from the verifier's nice-to-haves, not fixed here:
+- no feedback when Restart Room is pressed during the 0.9 s respawn delay;
+- no input guard against mashing A on the results screen;
+- the run state machine in `main.ts` has no unit tests (candidate: move it into a pure
+  `src/sim` controller);
+- `poll()` creates two closures per frame and the telemetry builds ~8 strings per frame
+  (within the written rule, against its spirit).

@@ -277,7 +277,10 @@ const hud = new GameHud(hudRoot, {
   onPause: pauseGame,
   onResume: resumeGame,
   onRestartRoom: restartRoom,
-  onRestartRun: () => startNewRun(run.startRoomIndex),
+  onRestartRun: () => {
+    recordProgress(); // rooms reached and stars found still count
+    startNewRun(run.startRoomIndex);
+  },
   onReturnTitle: returnToTitle,
   onSelectMode: (mode) => {
     prefs.mode = mode;
