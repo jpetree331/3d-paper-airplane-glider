@@ -86,6 +86,11 @@ export class SunlitHouseDiorama {
     this.staticBoxes.length = 0;
   }
 
+  /**
+   * Adds a static box. NOTE: untagged boxes are merged per material at the end of the
+   * constructor (mergeStaticBoxes), so anything you keep a reference to and animate later must
+   * be built with `new THREE.Mesh` instead (or tagged as an occluder).
+   */
   private addBox(
     w: number,
     h: number,

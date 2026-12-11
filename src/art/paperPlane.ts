@@ -314,7 +314,10 @@ export class PaperPlaneActor {
     this.rightTrail = this.createTrailLine(this.rightTrailPts);
   }
 
-  /** LineMaterial needs the drawing-buffer size to keep the outline width in pixels. */
+  /**
+   * LineMaterial needs the canvas CSS size (not the device-pixel buffer size) to keep the
+   * outline at PLANE_OUTLINE_PX CSS pixels; the render target's dpr scaling does the rest.
+   */
   public setResolution(width: number, height: number): void {
     this.creaseMaterial.resolution.set(width, height);
   }

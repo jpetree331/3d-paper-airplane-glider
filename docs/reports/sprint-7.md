@@ -113,3 +113,26 @@ step 3 of the fix plan. Process: `JamesIV4/art-pipeline`.
 - **Not verified:** the vignette change was checked only by reading the shader against the
   pipeline's formula, not with a capture. The wind-loop fix is covered by a test but wasn't
   listened to, since the test tab is muted. Mid-range laptop FPS was not measured.
+
+## Fix round (2026-12-10, after independent verification)
+Verifier: Claude Sonnet (separate thread, a different model from the builder), checked commit `900b27f` in a
+detached worktree. **Verdict: PASS**, no code defects. It re-ran `pnpm test` (51 passing) and
+`pnpm build`, and confirmed from the three r170 source the LineMaterial pixel-width maths,
+that the shadow pass ignores `alphaHash`, that `mergeStaticBoxes` handles transforms and
+exclusions correctly, that the vignette equals 1.0 at the corners, and that the loop wraps
+continuously.
+
+One documentation must-fix: the master plan asks for before/after captures in all three
+presets, but there was no Afternoon "after" shot and no capture was committed. Fixed:
+- `docs/art-pass/2026-12-10-before-after.jpg`: before and after from the same pinned spot,
+  Chase in Morning, Afternoon and Sunset, plus Side in Morning. It shows the plane outline,
+  the pickup shells and the higher Side camera.
+- Caveat, stated on the sheet: in the "before" Chase shots the camera sits inside an
+  uncollected wind hoop (the blue bands); the "after" run had flown through it.
+
+Nice-to-haves taken:
+- the `setResolution` comment now says CSS size;
+- `addBox` warns that untagged boxes get merged.
+
+Checked in game: the star outline shells look even all round (centred geometry).
+Still open: merging the airflow strips, and an FPS measurement on a real laptop.
