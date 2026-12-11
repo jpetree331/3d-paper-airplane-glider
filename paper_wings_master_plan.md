@@ -119,7 +119,7 @@ read (C2-C4) while keeping the established look (fidelity, not conformity). Fix 
 performance items C5-C6, and the citations (C1).
 - **VERIFY**: before/after captures at gameplay distance in all three lighting presets; a draw-call
   and FPS measurement before and after; a labelled options sheet for any taste call.
-- **REPORT & COMMIT**: `docs/reports/sprint-7.md`, `Sprint 7: ...`.
+- **REPORT & COMMIT**: `docs/reports/sprint-7.md`, `Sprint 7: readability art pass, render fixes, and fewer draw calls`.
 
 ---
 

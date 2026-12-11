@@ -70,12 +70,13 @@ const FinishShader = {
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(luma), c, uSaturation);
 
-      // Aspect-correct soft vignette (1.0 = corners)
-      vec2 p = (vUv - 0.5) * 2.0;
+      // Aspect-correct soft vignette, 1.0 at the corners (art-pipeline post_fx.gdshader:
+      // (uv-0.5)*vec2(aspect,1)). Sprint 4's version reduced to an ellipse stretched to the
+      // screen. smoothstep edges in ascending order (reversed edges are undefined in GLSL).
       float aspect = uResolution.x / max(uResolution.y, 1.0);
-      p.x *= aspect / max(aspect, 1.0);
-      float dist = length(p) / sqrt(2.0);
-      float vig = smoothstep(uVignetteRadius, uVignetteRadius - uVignetteSoftness, dist);
+      vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
+      float dist = length(p) / length(vec2(aspect, 1.0) * 0.5);
+      float vig = 1.0 - smoothstep(uVignetteRadius - uVignetteSoftness, uVignetteRadius, dist);
       c *= mix(1.0 - uVignetteStrength, 1.0, vig);
 
       // Interleaved gradient noise anti-banding dither (+-0.5/255)
@@ -86,6 +87,12 @@ const FinishShader = {
     }
   `,
 };
+
+/**
+ * Device-pixel-ratio cap. Two 4x-MSAA HalfFloat targets plus full-res GTAO at dpr 2 cost
+ * ~330 MB on a 1440x900 laptop (audit C6); 1.5 keeps edges crisp at ~56% of that.
+ */
+const MAX_PIXEL_RATIO = 1.5;
 
 export interface PipelineToggles {
   gtao: boolean;
@@ -112,7 +119,7 @@ export class ArtPipelineRenderStack {
 
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
 
@@ -232,7 +239,7 @@ export class ArtPipelineRenderStack {
   public resize(width: number, height: number): void {
     const w = Math.max(1, width);
     const h = Math.max(1, height);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);

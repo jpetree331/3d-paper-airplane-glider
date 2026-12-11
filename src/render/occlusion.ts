@@ -23,8 +23,11 @@ interface FadeEntry {
   opacity: number;
 }
 
-/** Opacity a wall fades to while it sits between the camera and the plane. */
-const FADED_OPACITY = 0.16;
+/**
+ * Opacity a wall fades to while it sits between the camera and the plane. 0.16 read as
+ * grey speckle across the view (Sprint 7 art pass); 0.08 reads as "gone" with a hint of edge.
+ */
+const FADED_OPACITY = 0.08;
 /** How fast walls fade (per second, exponential). */
 const FADE_RATE = 12;
 /** Extra margin around occluder boxes for the line-of-sight test (world units). */
@@ -100,9 +103,12 @@ export class HouseOcclusion {
       e.opacity += (target - e.opacity) * blend;
       if (Math.abs(target - e.opacity) < 0.005) e.opacity = target;
 
-      if (e.opacity <= 0.01) {
+      if (e.opacity <= 0.01 && !e.mesh.castShadow) {
+        // Cut away entirely (saves the draw call).
         e.mesh.visible = false;
       } else {
+        // Shadow casters stay "visible" at opacity ~0: alphaHash discards every pixel, but the
+        // shadow depth pass ignores alphaHash, so their shadows don't pop (r170 WebGLShadowMap).
         e.mesh.visible = true;
         e.material.opacity = e.opacity;
       }

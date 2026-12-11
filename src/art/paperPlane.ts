@@ -1,6 +1,17 @@
 import * as THREE from 'three';
 import type { PaperStyleId, PlaneState } from '../sim/types.ts';
 import { PLANE_VISUAL_SCALE } from '../sim/flight.ts';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+
+/**
+ * Ink outline width in screen pixels (constant at any distance). Sprint 7 readability pass:
+ * the cream plane melted into cream walls; an ink line on its folds gives it a silhouette
+ * without restyling the paper. 0 disables. Options sheet: docs/art-pass/.
+ */
+export const PLANE_OUTLINE_PX = 1.6;
+const PLANE_INK = 0x2b3445;
 
 export interface PaperStyleMeta {
   id: PaperStyleId;
@@ -218,7 +229,8 @@ export class PaperPlaneActor {
   public readonly root = new THREE.Group();
   private readonly visualGroup = new THREE.Group();
   private readonly planeMesh: THREE.Mesh;
-  private readonly creaseLines: THREE.LineSegments;
+  private readonly creaseLines: LineSegments2;
+  private readonly creaseMaterial: LineMaterial;
   private readonly material: THREE.MeshStandardMaterial;
   private readonly boostGlow: THREE.Mesh;
   private readonly leftTrail: THREE.Line;
@@ -257,16 +269,24 @@ export class PaperPlaneActor {
     this.planeMesh.receiveShadow = true;
     this.visualGroup.add(this.planeMesh);
 
-    // Subtle crisp paper crease outline edges
+    // Ink outline on the folds and silhouette: screen-space fat lines, so the outline stays
+    // the same pixel width at gameplay distance (Sprint 4 used 1 px lines at 0.36 opacity,
+    // which vanished; see docs/research/2026-12-10-readability-art-pass.md).
     const edges = new THREE.EdgesGeometry(geom, 14);
-    const edgeMat = new THREE.LineBasicMaterial({
-      color: 0x3b485c,
-      transparent: true,
-      opacity: 0.36,
+    const lineGeom = new LineSegmentsGeometry();
+    lineGeom.setPositions(edges.attributes.position.array as Float32Array);
+    edges.dispose();
+    this.creaseMaterial = new LineMaterial({
+      color: PLANE_INK,
+      linewidth: Math.max(PLANE_OUTLINE_PX, 0.0001),
+      worldUnits: false,
     });
-    this.creaseLines = new THREE.LineSegments(edges, edgeMat);
+    this.creaseMaterial.resolution.set(window.innerWidth, window.innerHeight);
+    this.creaseLines = new LineSegments2(lineGeom, this.creaseMaterial);
+    this.creaseLines.visible = PLANE_OUTLINE_PX > 0;
     this.creaseLines.userData.noAO = true;
     this.visualGroup.add(this.creaseLines);
+    if (initialStyle === 'blueprint') this.creaseMaterial.color.setHex(0xdff4ff);
 
     // Emissive boost ring behind tail (only blooms when boosting!)
     const boostGeom = new THREE.RingGeometry(0.16, 0.28, 20);
@@ -292,6 +312,11 @@ export class PaperPlaneActor {
     this.rightTrailPts = new Float32Array(TRAIL_POINTS * 3);
     this.leftTrail = this.createTrailLine(this.leftTrailPts);
     this.rightTrail = this.createTrailLine(this.rightTrailPts);
+  }
+
+  /** LineMaterial needs the drawing-buffer size to keep the outline width in pixels. */
+  public setResolution(width: number, height: number): void {
+    this.creaseMaterial.resolution.set(width, height);
   }
 
   public getTrails(): THREE.Object3D[] {
@@ -331,8 +356,8 @@ export class PaperPlaneActor {
     this.material.bumpMap = tex.bumpMap;
     this.material.needsUpdate = true;
 
-    const lineMat = this.creaseLines.material as THREE.LineBasicMaterial;
-    lineMat.color.setHex(style === 'blueprint' ? 0xdff4ff : 0x364255);
+    // Blueprint keeps its light lines on dark paper; every other style gets the ink outline.
+    this.creaseMaterial.color.setHex(style === 'blueprint' ? 0xdff4ff : PLANE_INK);
   }
 
   public resetTrails(pos: { x: number; y: number; z: number }): void {

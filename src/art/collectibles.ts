@@ -85,6 +85,16 @@ export class CollectibleVisuals {
     });
     lightingRig.registerEmissive(bandMat, 1.25, 'pickup');
 
+    // Dark warm outline shells (art-pipeline candy outline: glow is an outline, not a halo).
+    // Back faces of a slightly larger copy show only around the silhouette. Sprint 7.
+    const shellMat = new THREE.MeshBasicMaterial({ color: 0x4a2a0c, side: THREE.BackSide });
+    const addShell = (parent: THREE.Mesh, geom: THREE.BufferGeometry, scale: number): void => {
+      const shell = new THREE.Mesh(geom, shellMat);
+      shell.scale.setScalar(scale);
+      shell.userData.noAO = true;
+      parent.add(shell);
+    };
+
     for (let i = 0; i < layout.collectibles.length; i++) {
       const item = layout.collectibles[i];
       let obj: THREE.Object3D;
@@ -92,6 +102,7 @@ export class CollectibleVisuals {
       if (item.kind === 'star') {
         const mesh = new THREE.Mesh(starGeom, starMat);
         mesh.castShadow = true;
+        addShell(mesh, starGeom, 1.13);
         obj = mesh;
       } else if (item.kind === 'ring') {
         const ringGroup = new THREE.Group();
@@ -107,6 +118,7 @@ export class CollectibleVisuals {
       } else {
         const mesh = new THREE.Mesh(bandGeom, bandMat);
         mesh.castShadow = true;
+        addShell(mesh, bandGeom, 1.16);
         obj = mesh;
       }
 

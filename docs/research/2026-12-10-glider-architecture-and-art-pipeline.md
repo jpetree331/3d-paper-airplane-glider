@@ -1,5 +1,18 @@
 # 2026-12-10 — 3D Paper Airplane Glider Architecture, Aerodynamics & Art Pipeline
 
+> **Correction (Sprint 7, 2026-12-10, `docs/AUDIT-2026-12-10.md` C1):** two of the sources
+> below, `techniques/threejs-render-stack-and-foliage.md` and
+> `research/2026-11-30-dirt-buster-art-passes-1-2.md`, do not exist in `JamesIV4/art-pipeline`
+> (checked at its latest commit `81b8242`, 2026-10-26, which contains no Three.js material).
+> The numbers attributed to them (GTAO radius 0.8 / exponent 1.4 / thickness 1.2 / scale 1.15,
+> `environmentIntensity` 0.25-0.30, sun azimuth 62-82 degrees, the DOF/SSR/grain rejection)
+> are untraceable and should be read as the Sprint 0-4 builder's own choices. The other cited
+> notes (`post-processing-stack.md`, `lighting-calibration.md`, `magic-guide-trail.md`,
+> `fm-synth-audio.md`) do exist; they target Godot and were adapted. This note is otherwise
+> left as written. Superseded for scale, speed and camera by
+> `2026-12-10-scale-speed-and-camera.md`, and for readability by
+> `2026-12-10-readability-art-pass.md`.
+
 ## Question
 How should we architect a joyful, sunlit 3D Paper Airplane Glider web game in Three.js + TypeScript so that:
 1. Flight feels genuinely buoyant, tactile, and graceful for both a 4–6 year old (Cozy Mode) and older players (Classic Glider Mode),

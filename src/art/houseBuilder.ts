@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { RoomSpec, WorldLayout } from '../sim/types.ts';
 import type { ProceduralMaterialSet } from './textures.ts';
 import type { LightingRig } from '../render/lightingPresets.ts';
@@ -21,6 +22,9 @@ export class SunlitHouseDiorama {
   public readonly group = new THREE.Group();
   /** House surfaces the camera system fades, cuts away, or keeps the chase camera behind. */
   public readonly occluders: OccluderRegistration[] = [];
+  /** Every box made by addBox; untagged ones are merged per material after building. */
+  private readonly staticBoxes: THREE.Mesh[] = [];
+  private readonly occluderMeshes = new Set<THREE.Mesh>();
   private readonly fans: AnimatedFan[] = [];
   private readonly toasters: AnimatedToaster[] = [];
   private readonly curtains: THREE.Mesh[] = [];
@@ -40,6 +44,46 @@ export class SunlitHouseDiorama {
     this.buildPlayroomFurnishings();
     this.buildConservatoryAndBalcony();
     this.buildExteriorClouds();
+    this.mergeStaticBoxes();
+  }
+
+  /**
+   * Merges static, non-occluder boxes that share a material and shadow flags into one mesh
+   * each (audit C5: ~420 house meshes, most of them single boxes). Occluders stay separate
+   * so the camera system can fade them one at a time.
+   */
+  private mergeStaticBoxes(): void {
+    const buckets = new Map<string, THREE.Mesh[]>();
+    for (const mesh of this.staticBoxes) {
+      if (this.occluderMeshes.has(mesh) || mesh.parent !== this.group) continue;
+      const mat = mesh.material as THREE.Material;
+      const key = `${mat.uuid}|${mesh.castShadow ? 1 : 0}${mesh.receiveShadow ? 1 : 0}|${mesh.userData.noAO ? 1 : 0}`;
+      let list = buckets.get(key);
+      if (!list) buckets.set(key, (list = []));
+      list.push(mesh);
+    }
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const geoms: THREE.BufferGeometry[] = [];
+      for (const mesh of list) {
+        mesh.updateMatrix();
+        geoms.push(mesh.geometry.clone().applyMatrix4(mesh.matrix));
+      }
+      const merged = mergeGeometries(geoms, false);
+      for (const g of geoms) g.dispose();
+      if (!merged) continue;
+      const first = list[0];
+      const mergedMesh = new THREE.Mesh(merged, first.material);
+      mergedMesh.castShadow = first.castShadow;
+      mergedMesh.receiveShadow = first.receiveShadow;
+      if (first.userData.noAO) mergedMesh.userData.noAO = true;
+      for (const mesh of list) {
+        this.group.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      this.group.add(mergedMesh);
+    }
+    this.staticBoxes.length = 0;
   }
 
   private addBox(
@@ -58,11 +102,13 @@ export class SunlitHouseDiorama {
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
     this.group.add(mesh);
+    this.staticBoxes.push(mesh);
     return mesh;
   }
 
   private tag(mesh: THREE.Mesh, kind: OccluderKind): THREE.Mesh {
     this.occluders.push({ mesh, kind });
+    this.occluderMeshes.add(mesh);
     return mesh;
   }
 

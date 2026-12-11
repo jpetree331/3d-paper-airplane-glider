@@ -86,8 +86,10 @@ export class CameraRig {
       }
       case 'side': {
         // Classic Glider diorama: square-on from the open front, ceilings cut away.
-        this.desired.set(p.x + 1.0, Math.max(room.floorY + 3.0, p.y + 0.6), room.halfDepthZ + 4.0);
-        this.target.set(p.x + 1.6, Math.max(room.floorY + 2.6, p.y + 0.1), p.z * 0.3);
+        // Slightly above the plane, looking down ~15 degrees, so the wings show instead of a
+        // knife-edge profile (Sprint 7 readability pass).
+        this.desired.set(p.x + 1.0, Math.max(room.floorY + 3.0, p.y + 2.2), room.halfDepthZ + 4.0);
+        this.target.set(p.x + 1.6, Math.max(room.floorY + 2.0, p.y - 0.2), p.z * 0.3);
         break;
       }
       case 'wide': {

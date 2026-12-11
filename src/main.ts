@@ -522,6 +522,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderStack.resize(window.innerWidth, window.innerHeight);
+  planeActor.setResolution(window.innerWidth, window.innerHeight);
 });
 
 requestAnimationFrame(animate);
@@ -538,5 +539,7 @@ if (import.meta.env.DEV) {
     layout,
     prefs,
     camera,
+    renderer,
+    scene,
   };
 }

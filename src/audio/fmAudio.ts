@@ -23,6 +23,21 @@ interface FmVoiceSpec {
   pitchEndMidi?: number;
 }
 
+/**
+ * Makes a noise buffer loop without a click: blends the last `fade` samples into the first
+ * `fade` (equal power) and returns the sample index to end the loop at. After this,
+ * data[0] equals the original data[loopEnd], so wrapping around is continuous.
+ */
+export function makeSeamlessLoop(data: Float32Array, fade: number): number {
+  const f = Math.max(1, Math.min(Math.floor(fade), Math.floor(data.length / 2)));
+  const loopEnd = data.length - f;
+  for (let i = 0; i < f; i++) {
+    const t = i / f;
+    data[i] = data[loopEnd + i] * Math.cos(t * Math.PI * 0.5) + data[i] * Math.sin(t * Math.PI * 0.5);
+  }
+  return loopEnd;
+}
+
 export class FmAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -85,10 +100,17 @@ export class FmAudioEngine {
       last = (last + 0.04 * white) / 1.04;
       data[i] = last * 2.2;
     }
+    // Make the loop seamless (audit B23: first and last samples differed, so the breeze ticked
+    // every 2 s). Blend the buffer's last 0.1 s into its first 0.1 s (equal power), then loop
+    // only up to where that tail starts: the sample after the loop point, data[0], now equals
+    // the original data[loopEnd], so the waveform continues without a jump.
+    const loopEndSample = makeSeamlessLoop(data, Math.floor(ctx.sampleRate * 0.1));
 
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
+    src.loopStart = 0;
+    src.loopEnd = loopEndSample / ctx.sampleRate;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';

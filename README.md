@@ -27,13 +27,14 @@ Fly a hand-folded 3D paper airplane through **5 interconnected sunlit miniature 
   4. **Playroom Loft** — Wooden block castle, **Bouncy Toy Drum**, tailwind desk fan, glowing paper lanterns, stairwell updraft.
   5. **Conservatory & Attic Balcony** — Arched glass skylight, cupped leaf-card potted plants, grand thermal column, and Golden Victory Balcony Arch into drifting clouds.
 - **4 Folded Paper Styles**: *Notebook*, *Origami Red*, *Blueprint*, and *Sunburst Gold* (procedural canvas albedo + paper-fiber bump maps + crisp folded geometry + wingtip air trails).
-- **Faithful Three.js Port of [`JamesIV4/art-pipeline`](https://github.com/JamesIV4/art-pipeline)**:
-  - `EffectComposer` on an HDR `HalfFloatType` MSAA 4x render target
-  - `RenderPass` → `GTAOPass` (with `_overrideVisibility` excluding `userData.noAO` transparent FX & foliage) → `UnrealBloomPass` (HDR threshold `1.0` selective glow) → `OutputPass` (`NeutralToneMapping`) → Custom Finish `ShaderPass` (4-tap sharpen `0.27`, aspect-correct vignette, saturation `1.12`, interleaved gradient noise dither `±0.5/255`)
-  - Single central lighting preset table (`Sunny Morning`, `Golden Afternoon`, `Cozy Sunset`) with procedural Sky Dome + `PMREMGenerator` reflections + emissive lamp scaling
-  - Instanced cupped 4-triangle leaf-card houseplants with per-instance blended shading normals (`aShadeN`) and dark filler cores
-  - Swirling 3-strand wind-guide ribbon using Hoskins sine-free `hash2` noise and near-camera fade
-  - Press **`P`** in-game to open the live **Art Pipeline Inspector** and toggle passes in real time!
+- **Render stack following [`JamesIV4/art-pipeline`](https://github.com/JamesIV4/art-pipeline) techniques** (the pipeline targets Godot and Blender; these are Three.js adaptations):
+  - `EffectComposer` on an HDR `HalfFloatType` MSAA 4x render target, device pixel ratio capped at 1.5
+  - `RenderPass` → `GTAOPass` (excluding `userData.noAO` transparent FX, foliage and faded walls) → `UnrealBloomPass` (threshold `1.0`) → `OutputPass` (`NeutralToneMapping`) → finish `ShaderPass` (4-tap sharpen `0.27`, aspect-correct vignette, saturation `1.12`, interleaved-gradient-noise dither `±0.5/255`)
+  - Single central lighting preset table (`Sunny Morning`, `Golden Afternoon`, `Cozy Sunset`) with a procedural sky dome, `PMREMGenerator` reflections and emissive scaling
+  - Readability pass judged from the real game camera: ink outline on the paper plane's folds, dark outline shells on stars and rubber bands
+  - Cupped leaf-card houseplants with blended shading normals
+  - Swirling 3-strand wind-guide ribbon with Hoskins sine-free hash noise and a near-camera fade
+  - Press **`P`** in-game to open the live **Art Pipeline Inspector** and toggle passes in real time
 - **2-Operator FM Web Audio Synth**: Warm AdLib-inspired FM bell chimes (fixed musical ladder), glassy Wind Hoop sparkles, elastic rubber-band snaps, velocity-mapped breeze, and an optional cozy FM gliding melody.
 
 ---

@@ -163,7 +163,7 @@ export class WindGuideRibbon {
           float density = smoothstep(0.28, 0.92, billow * 0.72 + curl * 0.45);
           density = density * density;
 
-          float endFade = smoothstep(0.0, 0.05, vFrac) * smoothstep(1.0, 0.94, vFrac);
+          float endFade = smoothstep(0.0, 0.05, vFrac) * (1.0 - smoothstep(0.94, 1.0, vFrac));
           float alpha = across * density * endFade * vNearFade * uOpacity;
           if (alpha < 0.008) discard;
 
